@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Secrets (API keys go here, never commit them)
+.env
+.env.*
+!.env.example
+
+# Local data written by the backend
+backend/data/
+
+.DS_Store
