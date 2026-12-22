@@ -41,6 +41,9 @@ The credentials are for local development only. To override them, set `POSTGRES_
 | `POST` | `/api/positions` | Body: `title`, `description`, `mustHave[]` (1 to 20), optional `niceToHave[]`, `minYearsExperience`, `location`. Requirements must be unique across both lists. |
 | `GET` | `/api/positions` | `?status=open\|closed&limit=20&offset=0`, newest first. Returns `{ items, total, limit, offset }`. |
 | `GET` | `/api/positions/:id` | 404 for an unknown id, 400 for an id that isn't a uuid |
+| `POST` | `/api/positions/:id/applications` | The CV form: `fullName`, `email`, `totalYearsExperience`, `skills[]` (1 to 50, unique), optional `phone`, `location`, `experience[]` (`title`, `company`, `startDate` as `YYYY-MM`, `endDate` as `YYYY-MM` or `null` for a current job, `description`), `education[]`, `coverLetter`, `links[]` (http/https, up to 5). 404 for an unknown position, 409 if it's closed or this email already applied. |
+| `GET` | `/api/positions/:id/applications` | Candidate summaries for the position (`currentTitle`, skills, years), newest first, `?limit&offset` |
+| `GET` | `/api/applications/:id` | The full application |
 
 Validation errors are 400 responses whose `message` lists every problem, each prefixed with the field name: `"title: Too small: ..."`.
 
@@ -80,7 +83,7 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **B2 Docker**: Compose with Postgres 18 and the API (dev target with hot reload through Compose watch), a disposable test database, a multi-stage production image
 - [x] **B3 TypeORM**: `@nestjs/typeorm` connected through `DATABASE_URL` (validated in the env schema), migrations only (`synchronize` off), npm scripts for migrations, e2e tests against the test database
 - [x] **B4 Positions API**: `POST/GET /api/positions`, `GET /api/positions/:id` (title, description, must-have and nice-to-have requirements, minimum years), with unit and e2e tests
-- [ ] **B5 Applications API**: the predefined CV form schema (skills, experience entries, education, cover letter), `POST /api/positions/:id/applications`, list and detail endpoints, validation tests
+- [x] **B5 Applications API**: the predefined CV form schema (skills, experience entries, education, cover letter), `POST /api/positions/:id/applications`, list and detail endpoints, validation tests
 - [ ] **B6 Seed data**: `npm run seed` loads 2 to 3 positions and about 10 sample applications, so later milestones have data to work with
 
 ### Phase 2: AI screening (backend)

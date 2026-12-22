@@ -1,5 +1,6 @@
 import type { MigrationInterface } from 'typeorm';
 import { CreatePositions1797949111427 } from './1797949111427-CreatePositions.js';
+import { CreateApplications1797949567512 } from './1797949567512-CreateApplications.js';
 
 /**
  * Every migration, in order. Both the Nest app and the TypeORM CLI read this list.
@@ -10,4 +11,7 @@ import { CreatePositions1797949111427 } from './1797949111427-CreatePositions.js
  * (An explicit list instead of a glob: globs make TypeORM import files itself,
  * which breaks under Vitest and with .ts sources.)
  */
-export const migrations: Array<new () => MigrationInterface> = [CreatePositions1797949111427];
+export const migrations: Array<new () => MigrationInterface> = [
+  CreatePositions1797949111427,
+  CreateApplications1797949567512,
+];

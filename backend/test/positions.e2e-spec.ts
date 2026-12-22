@@ -1,16 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
+import { backendEngineerPosition as backendEngineer } from './fixtures.js';
 import { createTestApp, resetDatabase } from './utils/test-app.js';
-
-const backendEngineer = {
-  title: 'Senior Backend Engineer',
-  description: 'Design and run NestJS services backed by PostgreSQL.',
-  mustHave: ['TypeScript', 'NestJS', 'PostgreSQL'],
-  niceToHave: ['Docker', 'LLM integrations'],
-  minYearsExperience: 4,
-  location: 'Kyiv / Remote',
-};
 
 describe('Positions (e2e)', () => {
   let app: INestApplication<App>;
