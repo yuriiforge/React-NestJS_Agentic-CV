@@ -2,49 +2,84 @@ import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { envSchema, type AppConfigService } from './env.schema.js';
 
+const DATABASE_URL = 'postgres://hiring:hiring@localhost:5432/hiring';
+
 describe('envSchema', () => {
-  it('applies defaults when variables are missing', () => {
-    expect(envSchema.parse({})).toEqual({ NODE_ENV: 'development', PORT: 3000 });
+  it('applies defaults when optional variables are missing', () => {
+    expect(envSchema.parse({ DATABASE_URL })).toEqual({
+      NODE_ENV: 'development',
+      PORT: 3000,
+      DATABASE_URL,
+      DB_RUN_MIGRATIONS: true,
+      DB_LOGGING: false,
+    });
   });
 
   it('coerces PORT from a string', () => {
-    expect(envSchema.parse({ PORT: '4000' }).PORT).toBe(4000);
+    expect(envSchema.parse({ DATABASE_URL, PORT: '4000' }).PORT).toBe(4000);
   });
 
   it.each(['abc', '0', '70000', '3000.5', ''])('rejects PORT=%j', (port) => {
-    expect(envSchema.safeParse({ PORT: port }).success).toBe(false);
+    expect(envSchema.safeParse({ DATABASE_URL, PORT: port }).success).toBe(false);
   });
 
   it('rejects an unknown NODE_ENV', () => {
-    expect(envSchema.safeParse({ NODE_ENV: 'staging' }).success).toBe(false);
+    expect(envSchema.safeParse({ DATABASE_URL, NODE_ENV: 'staging' }).success).toBe(false);
+  });
+
+  it('requires DATABASE_URL', () => {
+    expect(envSchema.safeParse({}).success).toBe(false);
+  });
+
+  it.each(['postgresql://u:p@db:5432/x', 'postgres://localhost/x'])('accepts DATABASE_URL=%s', (url) => {
+    expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(true);
+  });
+
+  it.each(['mysql://u:p@db/x', 'not a url'])('rejects DATABASE_URL=%s', (url) => {
+    expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(false);
+  });
+
+  it.each([
+    ['false', false],
+    ['0', false],
+    ['true', true],
+  ])('parses DB_RUN_MIGRATIONS=%s', (value, expected) => {
+    expect(envSchema.parse({ DATABASE_URL, DB_RUN_MIGRATIONS: value }).DB_RUN_MIGRATIONS).toBe(
+      expected,
+    );
   });
 });
 
-describe('AppModule config', () => {
-  const originalPort = process.env.PORT;
+describe('AppConfigModule', () => {
+  const saved = { PORT: process.env.PORT, DATABASE_URL: process.env.DATABASE_URL };
 
   afterEach(() => {
-    if (originalPort === undefined) delete process.env.PORT;
-    else process.env.PORT = originalPort;
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
     vi.resetModules();
   });
 
   it('serves validated, typed values through ConfigService', async () => {
     process.env.PORT = '4321';
-    const { AppModule } = await import('../app.module.js');
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    process.env.DATABASE_URL = DATABASE_URL;
+    const { AppConfigModule } = await import('./app-config.module.js');
+    const moduleRef = await Test.createTestingModule({ imports: [AppConfigModule] }).compile();
 
     const config = moduleRef.get<AppConfigService>(ConfigService);
     expect(config.get('PORT', { infer: true })).toBe(4321);
+    expect(config.get('DB_RUN_MIGRATIONS', { infer: true })).toBe(true);
     await moduleRef.close();
   });
 
   it('fails at startup on an invalid variable', async () => {
     process.env.PORT = 'not-a-port';
-    const { AppModule } = await import('../app.module.js');
+    process.env.DATABASE_URL = DATABASE_URL;
+    const { AppConfigModule } = await import('./app-config.module.js');
 
-    await expect(
-      Test.createTestingModule({ imports: [AppModule] }).compile(),
-    ).rejects.toThrow(/PORT/);
+    await expect(Test.createTestingModule({ imports: [AppConfigModule] }).compile()).rejects.toThrow(
+      /PORT/,
+    );
   });
 });

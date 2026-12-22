@@ -23,7 +23,7 @@ Open http://localhost:5173. The page should say "Connected to hiring-helper-api"
 | `npm run dev:down` | Stops all containers. Database data is kept in the `hiring-helper_db-data` volume (`docker compose down -v` deletes it). |
 | `npm run db:test` | Starts a throwaway Postgres for e2e tests on port 5433. Its data lives in memory. |
 | `npm run docker:prod` | Builds the production image (compiled JS only, non-root user, health check) |
-| `npm run dev:backend` | Runs the API on the host without Docker (it will need a reachable Postgres from B3) |
+| `npm run dev:backend` | Runs the API on the host without Docker. It needs Postgres (`docker compose up -d db`) and `backend/.env` copied from `.env.example`. |
 
 | Service | Host port | Connection |
 |---|---|---|
@@ -33,7 +33,29 @@ Open http://localhost:5173. The page should say "Connected to hiring-helper-api"
 
 The credentials are for local development only. To override them, set `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in a root `.env` file. Backend settings go in `backend/.env` (see `backend/.env.example`). Compose passes that file to the API container at runtime, and it is never copied into an image.
 
-Tests: `npm test` (backend unit tests), `npm run test:e2e --prefix backend`.
+## Tests
+
+```bash
+npm test                              # backend unit tests (no database needed)
+npm run db:test                       # start the disposable test database (port 5433)
+npm run test:e2e --prefix backend     # boots the real app against it
+```
+
+## Database migrations
+
+TypeORM with `synchronize` off: every schema change is a migration that you review and commit. By default, pending migrations run when the app starts (`DB_RUN_MIGRATIONS=true`).
+
+Run these from `backend/`. On the host, they use `DATABASE_URL` from `backend/.env`.
+
+| Command | What it does |
+|---|---|
+| `npm run migration:generate -- src/database/migrations/AddPositions` | Builds, compares the entities with the database, and writes the SQL diff as a new migration |
+| `npm run migration:create -- src/database/migrations/Backfill` | Creates an empty migration to fill in by hand |
+| `npm run migration:run` / `migration:revert` / `migration:show` | Applies pending migrations, undoes the last one, lists their status |
+
+After you generate or create a migration, **register it in `src/database/migrations/index.ts`**. A unit test fails if you forget. Read the generated SQL before you commit it.
+
+Inside the running API container, `dist/` is already kept up to date by watch mode, so skip the build: `docker compose exec api npm run typeorm -- migration:show`.
 
 ## Roadmap (one commit per milestone)
 
@@ -45,7 +67,7 @@ Each milestone is small enough for one commit and ends with passing tests.
 ### Phase 1: Backend foundation (no AI yet)
 - [x] **B1 Config**: `@nestjs/config`, `.env.example`, env validated with Zod at startup (the app fails fast on bad config)
 - [x] **B2 Docker**: Compose with Postgres 18 and the API (dev target with hot reload through Compose watch), a disposable test database, a multi-stage production image
-- [ ] **B3 TypeORM**: `@nestjs/typeorm` connected through `DATABASE_URL` (validated in the env schema), migrations only (`synchronize` off), npm scripts for migrations, e2e tests against the test database
+- [x] **B3 TypeORM**: `@nestjs/typeorm` connected through `DATABASE_URL` (validated in the env schema), migrations only (`synchronize` off), npm scripts for migrations, e2e tests against the test database
 - [ ] **B4 Positions API**: `POST/GET /api/positions`, `GET /api/positions/:id` (title, description, must-have and nice-to-have requirements, minimum years), with unit and e2e tests
 - [ ] **B5 Applications API**: the predefined CV form schema (skills, experience entries, education, cover letter), `POST /api/positions/:id/applications`, list and detail endpoints, validation tests
 - [ ] **B6 Seed data**: `npm run seed` loads 2 to 3 positions and about 10 sample applications, so later milestones have data to work with

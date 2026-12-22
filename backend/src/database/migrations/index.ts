@@ -1,0 +1,12 @@
+import type { MigrationInterface } from 'typeorm';
+
+/**
+ * Every migration, in order. Both the Nest app and the TypeORM CLI read this list.
+ *
+ * After `npm run migration:generate -- src/database/migrations/<Name>`, import the
+ * new class here and append it. migrations.spec.ts fails if a file is missing.
+ *
+ * (An explicit list instead of a glob: globs make TypeORM import files itself,
+ * which breaks under Vitest and with .ts sources.)
+ */
+export const migrations: Array<new () => MigrationInterface> = [];
