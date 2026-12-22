@@ -1,0 +1,16 @@
+# Installed inside the image, never copied from the host (Windows binaries differ)
+node_modules
+dist
+coverage
+*.tsbuildinfo
+
+# Secrets must never be baked into an image; Compose passes env at runtime
+.env
+.env.*
+!.env.example
+
+# Editor / agent tooling, not needed in the image
+.claude
+.agents
+.vscode
+*.log

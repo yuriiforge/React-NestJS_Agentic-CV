@@ -1,0 +1,76 @@
+# Local development stack.
+#   docker compose up --watch        API (hot reload) + Postgres
+#   docker compose up -d db-test     disposable Postgres for e2e tests (port 5433)
+#
+# Credentials below are for local development only. Override them with a
+# root-level .env file (POSTGRES_USER, POSTGRES_PASSWORD, ...) if you like.
+
+name: hiring-helper
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hiring}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hiring}
+      POSTGRES_DB: ${POSTGRES_DB:-hiring}
+    ports:
+      - "5432:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/<major>/
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Throwaway database for e2e tests: data lives in memory (tmpfs) and is
+  # gone when the container stops. Only starts when asked for by name.
+  db-test:
+    image: postgres:18-alpine
+    profiles: ["test"]
+    environment:
+      POSTGRES_USER: hiring
+      POSTGRES_PASSWORD: hiring
+      POSTGRES_DB: hiring_test
+    ports:
+      - "5433:5432"
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hiring -d hiring_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  api:
+    build:
+      context: ./backend
+      target: dev
+    env_file:
+      - path: ./backend/.env
+        required: false
+    environment:
+      PORT: 3000
+      # Used from B3 (TypeORM). Inside the Compose network the host is `db`.
+      DATABASE_URL: postgres://${POSTGRES_USER:-hiring}:${POSTGRES_PASSWORD:-hiring}@db:5432/${POSTGRES_DB:-hiring}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    develop:
+      watch:
+        # Edits under src/ are copied into the container; `nest start --watch` reloads.
+        - action: sync
+          path: ./backend/src
+          target: /app/src
+        # Dependency changes need a fresh image.
+        - action: rebuild
+          path: ./backend/package.json
+        - action: rebuild
+          path: ./backend/package-lock.json
+
+volumes:
+  db-data:

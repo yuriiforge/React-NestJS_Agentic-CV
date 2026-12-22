@@ -2,28 +2,68 @@
 
 A practice project for building AI agents: job positions, candidate applications submitted through a fixed form, and an AI screening agent that assesses each candidate's fit for a position.
 
-- `backend/`: NestJS 12 (ESM, Vitest, Zod validation), served at `http://localhost:3000/api`
+- `backend/`: NestJS 12 (ESM, Vitest, Zod validation), served at `http://localhost:3000/api`. Runs in Docker next to Postgres 18.
 - `frontend/`: React with Vite and TypeScript, served at `http://localhost:5173`. It proxies `/api` to the backend.
 
 ## Run
 
+Requires Node 26 and Docker Desktop.
+
 ```bash
-npm run install:all     # first time only
-npm run dev:backend     # terminal 1
-npm run dev:frontend    # terminal 2
+npm run install:all     # first time only (local node_modules for the editor, tests and frontend)
+npm run dev             # terminal 1: Postgres + API in Docker, hot reload on edits in backend/src
+npm run dev:frontend    # terminal 2: React dev server
 ```
 
 Open http://localhost:5173. The page should say "Connected to hiring-helper-api".
 
+| Command | What it does |
+|---|---|
+| `npm run dev` | `docker compose up --watch`: starts `db` and `api`, syncs `backend/src` into the container, rebuilds the image when `package.json` changes |
+| `npm run dev:down` | Stops all containers. Database data is kept in the `hiring-helper_db-data` volume (`docker compose down -v` deletes it). |
+| `npm run db:test` | Starts a throwaway Postgres for e2e tests on port 5433. Its data lives in memory. |
+| `npm run docker:prod` | Builds the production image (compiled JS only, non-root user, health check) |
+| `npm run dev:backend` | Runs the API on the host without Docker (it will need a reachable Postgres from B3) |
+
+| Service | Host port | Connection |
+|---|---|---|
+| API | 3000 | http://localhost:3000/api/health |
+| Postgres (dev) | 5432 | `postgres://hiring:hiring@localhost:5432/hiring` |
+| Postgres (test) | 5433 | `postgres://hiring:hiring@localhost:5433/hiring_test` |
+
+The credentials are for local development only. To override them, set `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in a root `.env` file. Backend settings go in `backend/.env` (see `backend/.env.example`). Compose passes that file to the API container at runtime, and it is never copied into an image.
+
 Tests: `npm test` (backend unit tests), `npm run test:e2e --prefix backend`.
 
-## Roadmap (one commit per feature)
+## Roadmap (one commit per milestone)
 
-1. [x] **Init app**: backend and frontend skeletons, health endpoint, dev proxy
-2. [ ] **Positions**: create and list job positions (must-have and nice-to-have requirements, minimum years)
-3. [ ] **Applications**: a predefined CV form (skills, experience, education, cover letter) and storage
-4. [ ] **Screening agent**: a hand-written Claude tool-use loop that evaluates one application against its position and returns a structured verdict with evidence
-5. [ ] **Batch screening**: run the agent in a loop over all applications for a position and show results in a ranked table
-6. [ ] **Agent trace view**: show each step, tool call, token usage and cost in the UI
-7. [ ] **Eval harness**: labeled sample candidates, `npm run eval`, accuracy, cost and latency per run
-8. [ ] **Fairness guardrails**: hide name, email and location from the agent, keep a human decision step, write an audit log
+Each milestone is small enough for one commit and ends with passing tests.
+
+### Phase 0: Setup
+- [x] **M0 Init app**: backend and frontend skeletons, health endpoint, dev proxy
+
+### Phase 1: Backend foundation (no AI yet)
+- [x] **B1 Config**: `@nestjs/config`, `.env.example`, env validated with Zod at startup (the app fails fast on bad config)
+- [x] **B2 Docker**: Compose with Postgres 18 and the API (dev target with hot reload through Compose watch), a disposable test database, a multi-stage production image
+- [ ] **B3 TypeORM**: `@nestjs/typeorm` connected through `DATABASE_URL` (validated in the env schema), migrations only (`synchronize` off), npm scripts for migrations, e2e tests against the test database
+- [ ] **B4 Positions API**: `POST/GET /api/positions`, `GET /api/positions/:id` (title, description, must-have and nice-to-have requirements, minimum years), with unit and e2e tests
+- [ ] **B5 Applications API**: the predefined CV form schema (skills, experience entries, education, cover letter), `POST /api/positions/:id/applications`, list and detail endpoints, validation tests
+- [ ] **B6 Seed data**: `npm run seed` loads 2 to 3 positions and about 10 sample applications, so later milestones have data to work with
+
+### Phase 2: AI screening (backend)
+- [ ] **B7 Claude client**: an `LlmModule` wrapping the Anthropic SDK (model, effort and API key from config), a smoke-test script, and a mock for tests
+- [ ] **B8 Evaluator v1 (baseline)**: one structured-output call that returns a verdict (`strong_fit`, `possible_fit` or `not_fit`), a score, an assessment of each requirement with evidence, concerns and interview questions. `POST /api/applications/:id/evaluate`; the result is stored.
+- [ ] **B9 Evaluator v2 (agent)**: a hand-written tool-use loop with `search_cv`, `calculate_experience` and `submit_evaluation`, a step limit and a cost budget. Each step is saved as a trace.
+- [ ] **B10 Batch screening**: `POST /api/positions/:id/screen` runs the evaluator in a loop over pending applications (limited concurrency, a status for each application). `GET` returns candidates ranked by score.
+- [ ] **B11 Eval harness**: labeled sample candidates, `npm run eval`, and a report of accuracy, cost and latency, comparing v1 and v2
+- [ ] **B12 Guardrails**: hide name, email and location from the model, add a human decision endpoint (advance or reject), and write an audit log
+
+### Phase 3: Frontend
+- [ ] **F1 Positions**: list, create form, detail page
+- [ ] **F2 Application form**: the public "apply to this position" form
+- [ ] **F3 Screening dashboard**: a "Screen all" button, a live status for each application, a ranked table
+- [ ] **F4 Evaluation detail**: the verdict, evidence for each requirement, and the agent's trace as a timeline (tools, tokens, cost)
+- [ ] **F5 Human decision**: advance and reject buttons, decision history
+
+### Later (optional)
+- Frontend in Docker, a BullMQ queue (with Redis) for screening jobs, PDF CV upload with extraction, authentication, CI that builds the image and runs the tests
