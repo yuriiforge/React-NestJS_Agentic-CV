@@ -33,6 +33,17 @@ Open http://localhost:5173. The page should say "Connected to hiring-helper-api"
 
 The credentials are for local development only. To override them, set `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in a root `.env` file. Backend settings go in `backend/.env` (see `backend/.env.example`). Compose passes that file to the API container at runtime, and it is never copied into an image.
 
+## API
+
+| Method | Path | Notes |
+|---|---|---|
+| `GET` | `/api/health` | 200 when the API and database are up, 503 otherwise |
+| `POST` | `/api/positions` | Body: `title`, `description`, `mustHave[]` (1 to 20), optional `niceToHave[]`, `minYearsExperience`, `location`. Requirements must be unique across both lists. |
+| `GET` | `/api/positions` | `?status=open\|closed&limit=20&offset=0`, newest first. Returns `{ items, total, limit, offset }`. |
+| `GET` | `/api/positions/:id` | 404 for an unknown id, 400 for an id that isn't a uuid |
+
+Validation errors are 400 responses whose `message` lists every problem, each prefixed with the field name: `"title: Too small: ..."`.
+
 ## Tests
 
 ```bash
@@ -68,7 +79,7 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **B1 Config**: `@nestjs/config`, `.env.example`, env validated with Zod at startup (the app fails fast on bad config)
 - [x] **B2 Docker**: Compose with Postgres 18 and the API (dev target with hot reload through Compose watch), a disposable test database, a multi-stage production image
 - [x] **B3 TypeORM**: `@nestjs/typeorm` connected through `DATABASE_URL` (validated in the env schema), migrations only (`synchronize` off), npm scripts for migrations, e2e tests against the test database
-- [ ] **B4 Positions API**: `POST/GET /api/positions`, `GET /api/positions/:id` (title, description, must-have and nice-to-have requirements, minimum years), with unit and e2e tests
+- [x] **B4 Positions API**: `POST/GET /api/positions`, `GET /api/positions/:id` (title, description, must-have and nice-to-have requirements, minimum years), with unit and e2e tests
 - [ ] **B5 Applications API**: the predefined CV form schema (skills, experience entries, education, cover letter), `POST /api/positions/:id/applications`, list and detail endpoints, validation tests
 - [ ] **B6 Seed data**: `npm run seed` loads 2 to 3 positions and about 10 sample applications, so later milestones have data to work with
 

@@ -19,6 +19,11 @@ export function baseDataSourceOptions(
     synchronize: false,
     migrations,
     migrationsTableName: 'migrations',
+    // uuid primary keys default to gen_random_uuid(), built into Postgres 13+,
+    // instead of uuid_generate_v4() from the uuid-ossp extension.
+    uuidExtension: 'pgcrypto',
+    // Never CREATE EXTENSION at startup (needs superuser); migrations do it if ever needed.
+    installExtensions: false,
     logging: env.DB_LOGGING,
   };
 }
