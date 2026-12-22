@@ -22,6 +22,8 @@ Open http://localhost:5173. The page should say "Connected to hiring-helper-api"
 | `npm run dev` | `docker compose up --watch`: starts `db` and `api`, syncs `backend/src` into the container, rebuilds the image when `package.json` changes |
 | `npm run dev:down` | Stops all containers. Database data is kept in the `hiring-helper_db-data` volume (`docker compose down -v` deletes it). |
 | `npm run db:test` | Starts a throwaway Postgres for e2e tests on port 5433. Its data lives in memory. |
+| `npm run seed` | Loads sample data into the running API's database: 3 positions and 11 candidates (see `backend/src/database/seed/seed-data.ts`). Skips if positions already exist. |
+| `npm run seed:reset` | Deletes all positions and applications, then seeds again. Refuses when `NODE_ENV=production`. |
 | `npm run docker:prod` | Builds the production image (compiled JS only, non-root user, health check) |
 | `npm run dev:backend` | Runs the API on the host without Docker. It needs Postgres (`docker compose up -d db`) and `backend/.env` copied from `.env.example`. |
 
@@ -84,7 +86,7 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **B3 TypeORM**: `@nestjs/typeorm` connected through `DATABASE_URL` (validated in the env schema), migrations only (`synchronize` off), npm scripts for migrations, e2e tests against the test database
 - [x] **B4 Positions API**: `POST/GET /api/positions`, `GET /api/positions/:id` (title, description, must-have and nice-to-have requirements, minimum years), with unit and e2e tests
 - [x] **B5 Applications API**: the predefined CV form schema (skills, experience entries, education, cover letter), `POST /api/positions/:id/applications`, list and detail endpoints, validation tests
-- [ ] **B6 Seed data**: `npm run seed` loads 2 to 3 positions and about 10 sample applications, so later milestones have data to work with
+- [x] **B6 Seed data**: `npm run seed` loads 2 to 3 positions and about 10 sample applications, so later milestones have data to work with
 
 ### Phase 2: AI screening (backend)
 - [ ] **B7 Claude client**: an `LlmModule` wrapping the Anthropic SDK (model, effort and API key from config), a smoke-test script, and a mock for tests

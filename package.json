@@ -8,6 +8,8 @@
     "dev:backend": "npm run start:dev --prefix backend",
     "dev:frontend": "npm run dev --prefix frontend",
     "db:test": "docker compose up -d --wait db-test",
+    "seed": "docker compose exec api node dist/database/seed/seed.cli.js",
+    "seed:reset": "docker compose exec api node dist/database/seed/seed.cli.js --reset",
     "docker:prod": "docker build --target prod -t hiring-helper-api:prod backend",
     "test": "npm test --prefix backend",
     "build": "npm run build --prefix backend && npm run build --prefix frontend"
