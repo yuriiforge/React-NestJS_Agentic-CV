@@ -56,6 +56,8 @@ Settings in `backend/.env`: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTH
 | `POST` | `/api/positions/:id/applications` | The CV form: `fullName`, `email`, `totalYearsExperience`, `skills[]` (1 to 50, unique), optional `phone`, `location`, `experience[]` (`title`, `company`, `startDate` as `YYYY-MM`, `endDate` as `YYYY-MM` or `null` for a current job, `description`), `education[]`, `coverLetter`, `links[]` (http/https, up to 5). 404 for an unknown position, 409 if it's closed or this email already applied. |
 | `GET` | `/api/positions/:id/applications` | Candidate summaries for the position (`currentTitle`, skills, years), newest first, `?limit&offset` |
 | `GET` | `/api/applications/:id` | The full application |
+| `POST` | `/api/applications/:id/evaluations` | Screens the application with Claude (takes seconds; needs credentials) and stores the result: `verdict` (`strong_fit`, `possible_fit`, `not_fit`), `score` (0 to 100), `requirements[]` (`status` and `evidence` for each), `concerns[]`, `interviewQuestions[]`, `summary`, plus `model`, `usage`, `costUsd`, `durationMs`. 502 if Claude's answer is unusable or it declines, 503 if Claude isn't configured or is rate limited. |
+| `GET` | `/api/applications/:id/evaluations` | Every evaluation of the application, newest first |
 
 Validation errors are 400 responses whose `message` lists every problem, each prefixed with the field name: `"title: Too small: ..."`.
 
@@ -100,11 +102,11 @@ Each milestone is small enough for one commit and ends with passing tests.
 
 ### Phase 2: AI screening (backend)
 - [x] **B7 Claude client**: an `LlmModule` wrapping the Anthropic SDK (model, effort and API key from config), a smoke-test script, and a mock for tests
-- [ ] **B8 Evaluator v1 (baseline)**: one structured-output call that returns a verdict (`strong_fit`, `possible_fit` or `not_fit`), a score, an assessment of each requirement with evidence, concerns and interview questions. `POST /api/applications/:id/evaluate`; the result is stored.
+- [x] **B8 Evaluator v1 (baseline)**: one structured-output call that returns a verdict (`strong_fit`, `possible_fit` or `not_fit`), a score, an assessment of each requirement with evidence, concerns and interview questions. `POST /api/applications/:id/evaluations`; every run is stored. The model never sees contact details (name, email, phone, location).
 - [ ] **B9 Evaluator v2 (agent)**: a hand-written tool-use loop with `search_cv`, `calculate_experience` and `submit_evaluation`, a step limit and a cost budget. Each step is saved as a trace.
 - [ ] **B10 Batch screening**: `POST /api/positions/:id/screen` runs the evaluator in a loop over pending applications (limited concurrency, a status for each application). `GET` returns candidates ranked by score.
 - [ ] **B11 Eval harness**: labeled sample candidates, `npm run eval`, and a report of accuracy, cost and latency, comparing v1 and v2
-- [ ] **B12 Guardrails**: hide name, email and location from the model, add a human decision endpoint (advance or reject), and write an audit log
+- [ ] **B12 Guardrails**: a test that no evaluator sends contact details to the model, a human decision endpoint (advance or reject), and an audit log
 
 ### Phase 3: Frontend
 - [ ] **F1 Positions**: list, create form, detail page

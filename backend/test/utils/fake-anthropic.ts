@@ -19,23 +19,40 @@ export interface FakeAnthropic {
   client: Anthropic;
   /** Every request the code under test sent, in order. */
   requests: CreateParams[];
+  /** Scripts more responses (for a fake shared by several tests, e.g. in e2e). */
+  enqueue(...responses: Array<BetaMessage | Error>): void;
+  /** Drops the remaining responses and the recorded requests. */
+  reset(): void;
 }
 
-export function createFakeAnthropic(responses: Array<BetaMessage | Error>): FakeAnthropic {
+export function createFakeAnthropic(
+  responses: Array<BetaMessage | Error> = [],
+): FakeAnthropic {
   const queue = [...responses];
   const requests: CreateParams[] = [];
 
   const create = async (params: CreateParams): Promise<BetaMessage> => {
     requests.push(structuredClone(params));
     const next = queue.shift();
-    if (!next) throw new Error(`Fake Anthropic: no scripted response left for request #${requests.length}`);
+    if (!next)
+      throw new Error(
+        `Fake Anthropic: no scripted response left for request #${requests.length}`,
+      );
     if (next instanceof Error) throw next;
     return next;
   };
 
   // Only the part of the client the app uses; cast because the real type is much larger.
   const client = { beta: { messages: { create } } } as unknown as Anthropic;
-  return { client, requests };
+  return {
+    client,
+    requests,
+    enqueue: (...more) => queue.push(...more),
+    reset: () => {
+      queue.length = 0;
+      requests.length = 0;
+    },
+  };
 }
 
 export interface FakeMessageOptions {
@@ -51,7 +68,9 @@ export interface FakeMessageOptions {
 export function fakeMessage(options: FakeMessageOptions = {}): BetaMessage {
   const content =
     options.content ??
-    ([{ type: 'text', text: options.text ?? 'ok', citations: null }] as BetaContentBlock[]);
+    ([
+      { type: 'text', text: options.text ?? 'ok', citations: null },
+    ] as BetaContentBlock[]);
   return {
     id: `msg_fake_${Math.random().toString(36).slice(2, 10)}`,
     type: 'message',

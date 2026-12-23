@@ -2,12 +2,20 @@ import { Module } from '@nestjs/common';
 import { ApplicationsModule } from './applications/applications.module.js';
 import { AppConfigModule } from './config/app-config.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { EvaluationsModule } from './evaluations/evaluations.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LlmModule } from './llm/llm.module.js';
 import { PositionsModule } from './positions/positions.module.js';
 
 @Module({
-  imports: [AppConfigModule, DatabaseModule, LlmModule, PositionsModule, ApplicationsModule],
+  imports: [
+    AppConfigModule,
+    DatabaseModule,
+    LlmModule,
+    PositionsModule,
+    ApplicationsModule,
+    EvaluationsModule,
+  ],
   controllers: [HealthController],
   providers: [],
 })
