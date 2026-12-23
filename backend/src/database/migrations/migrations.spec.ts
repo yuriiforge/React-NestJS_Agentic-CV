@@ -11,9 +11,10 @@ describe('migrations registry', () => {
     // Generated files are named <timestamp>-<Name>.ts and export class <Name><timestamp>.
     for (const file of files) {
       const [timestamp, name] = file.replace(/\.ts$/, '').split('-');
-      expect(registered, `${file} is not listed in migrations/index.ts`).toContain(
-        `${name}${timestamp}`,
-      );
+      expect(
+        registered,
+        `${file} is not listed in migrations/index.ts`,
+      ).toContain(`${name}${timestamp}`);
     }
     expect(migrations).toHaveLength(files.length);
   });

@@ -18,13 +18,17 @@ import { LlmService, textOf } from './llm.service.js';
 class LlmSmokeModule {}
 
 async function main(): Promise<void> {
-  const app = await NestFactory.createApplicationContext(LlmSmokeModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(LlmSmokeModule, {
+    logger: ['error', 'warn'],
+  });
   try {
     const llm = app.get(LlmService);
     const result = await llm.createMessage({
       max_tokens: 2000,
       output_config: { effort: 'low' },
-      messages: [{ role: 'user', content: 'Reply with exactly one word: pong' }],
+      messages: [
+        { role: 'user', content: 'Reply with exactly one word: pong' },
+      ],
     });
 
     const { message } = result;
@@ -39,8 +43,12 @@ async function main(): Promise<void> {
     console.log(`Requested:   ${llm.defaultModel}`);
     console.log(`Answered by: ${result.model}`);
     console.log(`Stop reason: ${message.stop_reason}`);
-    console.log(`Tokens:      ${result.usage.inputTokens} in / ${result.usage.outputTokens} out`);
-    console.log(`Cost:        ${result.costUsd === null ? 'unknown model price' : `$${result.costUsd.toFixed(6)}`}`);
+    console.log(
+      `Tokens:      ${result.usage.inputTokens} in / ${result.usage.outputTokens} out`,
+    );
+    console.log(
+      `Cost:        ${result.costUsd === null ? 'unknown model price' : `$${result.costUsd.toFixed(6)}`}`,
+    );
     console.log(`Latency:     ${result.durationMs} ms`);
   } finally {
     await app.close();
@@ -49,9 +57,13 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   if (error instanceof Anthropic.CredentialsError) {
-    console.error('No Anthropic credentials found: run `ant auth login`, or set ANTHROPIC_API_KEY in backend/.env.');
+    console.error(
+      'No Anthropic credentials found: run `ant auth login`, or set ANTHROPIC_API_KEY in backend/.env.',
+    );
   } else if (error instanceof Anthropic.AuthenticationError) {
-    console.error('Authentication failed: the API key was rejected. Check ANTHROPIC_API_KEY in backend/.env.');
+    console.error(
+      'Authentication failed: the API key was rejected. Check ANTHROPIC_API_KEY in backend/.env.',
+    );
   } else if (error instanceof Anthropic.PermissionDeniedError) {
     console.error(`Permission denied: ${error.message}`);
   } else if (error instanceof Anthropic.NotFoundError) {

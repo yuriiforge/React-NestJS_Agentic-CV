@@ -14,13 +14,17 @@ async function main(): Promise<void> {
   }
 
   // An application context: modules, config and the database, but no HTTP server.
-  const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
+  const app = await NestFactory.createApplicationContext(AppModule, {
+    logger: ['error', 'warn'],
+  });
   try {
     const result = await seedDatabase(app, { reset });
     if (result.status === 'skipped') {
       console.log(`Seed skipped. ${result.reason}`);
     } else {
-      console.log(`Seeded ${result.positions} positions and ${result.applications} applications.`);
+      console.log(
+        `Seeded ${result.positions} positions and ${result.applications} applications.`,
+      );
     }
   } finally {
     await app.close();

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import type { Application, EducationEntry, ExperienceEntry } from './application.entity.js';
+import type {
+  Application,
+  EducationEntry,
+  ExperienceEntry,
+} from './application.entity.js';
 
 /** "YYYY-MM" with a real month. */
 const yearMonth = z
@@ -55,13 +59,19 @@ export const createApplicationSchema = z.strictObject({
     .array(skill)
     .min(1)
     .max(50)
-    .refine((list) => new Set(list.map((s) => s.toLowerCase())).size === list.length, {
-      message: 'Skills must be unique',
-    }),
+    .refine(
+      (list) => new Set(list.map((s) => s.toLowerCase())).size === list.length,
+      {
+        message: 'Skills must be unique',
+      },
+    ),
   experience: z.array(experienceEntrySchema).max(20).default([]),
   education: z.array(educationEntrySchema).max(10).default([]),
   coverLetter: z.string().trim().max(5000).default(''),
-  links: z.array(z.url({ protocol: /^https?$/ }).max(500)).max(5).default([]),
+  links: z
+    .array(z.url({ protocol: /^https?$/ }).max(500))
+    .max(5)
+    .default([]),
 });
 export type CreateApplicationInput = z.infer<typeof createApplicationSchema>;
 

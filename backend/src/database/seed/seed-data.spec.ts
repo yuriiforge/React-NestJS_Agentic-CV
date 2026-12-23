@@ -3,10 +3,13 @@ import { createPositionSchema } from '../../positions/positions.schemas.js';
 import { seedApplications, seedPositions } from './seed-data.js';
 
 describe('seed data', () => {
-  it.each(Object.entries(seedPositions))('position "%s" passes API validation', (_, position) => {
-    const result = createPositionSchema.safeParse(position);
-    expect(result.error?.issues ?? []).toEqual([]);
-  });
+  it.each(Object.entries(seedPositions))(
+    'position "%s" passes API validation',
+    (_, position) => {
+      const result = createPositionSchema.safeParse(position);
+      expect(result.error?.issues ?? []).toEqual([]);
+    },
+  );
 
   it.each(seedApplications.map((a) => [a.form.fullName, a] as const))(
     'application from %s passes API validation',
@@ -17,7 +20,9 @@ describe('seed data', () => {
   );
 
   it('uses a unique email per position (the database would reject duplicates)', () => {
-    const keys = seedApplications.map((a) => `${a.position}:${a.form.email.toLowerCase()}`);
+    const keys = seedApplications.map(
+      (a) => `${a.position}:${a.form.email.toLowerCase()}`,
+    );
     expect(new Set(keys).size).toBe(keys.length);
   });
 

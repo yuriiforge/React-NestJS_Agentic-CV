@@ -22,7 +22,8 @@ export const candidateApplication = {
       company: 'Fintech Co',
       startDate: '2022-03',
       endDate: null,
-      description: 'Built payment APIs in NestJS, owned the Postgres schema and migrations.',
+      description:
+        'Built payment APIs in NestJS, owned the Postgres schema and migrations.',
     },
     {
       title: 'Node.js Developer',
@@ -33,8 +34,13 @@ export const candidateApplication = {
     },
   ],
   education: [
-    { degree: 'BSc Computer Science', institution: 'Lviv Polytechnic', graduationYear: 2019 },
+    {
+      degree: 'BSc Computer Science',
+      institution: 'Lviv Polytechnic',
+      graduationYear: 2019,
+    },
   ],
-  coverLetter: 'I enjoy building reliable backends and want to work on AI features.',
+  coverLetter:
+    'I enjoy building reliable backends and want to work on AI features.',
   links: ['https://github.com/example'],
 };

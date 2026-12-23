@@ -1,5 +1,5 @@
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
+import { strictJsonSchema } from '../llm/json-schema.js';
 
 export const VERDICTS = ['strong_fit', 'possible_fit', 'not_fit'] as const;
 export type Verdict = (typeof VERDICTS)[number];
@@ -43,11 +43,8 @@ export const evaluationOutputSchema = z.object({
 });
 export type EvaluationOutput = z.infer<typeof evaluationOutputSchema>;
 
-/**
- * The structured-output format sent in output_config.format. The SDK helper
- * converts the Zod schema into the JSON Schema subset the API accepts (limits
- * such as min/max become descriptions, so our own parse still enforces them).
- * Only the plain JSON part is kept: the helper's parse function is not request data.
- */
-const { type, schema } = betaZodOutputFormat(evaluationOutputSchema);
-export const evaluationOutputFormat = { type, schema };
+/** The structured-output format sent in output_config.format (validated again with Zod on return). */
+export const evaluationOutputFormat = {
+  type: 'json_schema' as const,
+  schema: strictJsonSchema(evaluationOutputSchema),
+};

@@ -59,7 +59,7 @@ export function positionForModel(position: Position) {
  * JSON for a tagged block. "<" is escaped (still valid JSON), so text the
  * candidate wrote cannot close the tag early and pose as our instructions.
  */
-function taggedJson(value: unknown): string {
+export function taggedJson(value: unknown): string {
   return JSON.stringify(value, null, 2).replaceAll('<', '\\u003c');
 }
 

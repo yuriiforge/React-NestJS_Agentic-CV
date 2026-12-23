@@ -17,7 +17,8 @@ import { baseDataSourceOptions } from './database.options.js';
         autoLoadEntities: true,
         migrationsRun: config.get('DB_RUN_MIGRATIONS', { infer: true }),
         // Wait for Postgres while it starts; fail fast in tests.
-        retryAttempts: config.get('NODE_ENV', { infer: true }) === 'test' ? 0 : 5,
+        retryAttempts:
+          config.get('NODE_ENV', { infer: true }) === 'test' ? 0 : 5,
         retryDelay: 2000,
       }),
     }),

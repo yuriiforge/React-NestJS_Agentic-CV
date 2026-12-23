@@ -1,14 +1,24 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
-import { createFakeAnthropic, fakeMessage, type FakeAnthropic } from '../../test/utils/fake-anthropic.js';
+import {
+  createFakeAnthropic,
+  fakeMessage,
+  type FakeAnthropic,
+} from '../../test/utils/fake-anthropic.js';
 import { envSchema } from '../config/env.schema.js';
-import { ANTHROPIC_CLIENT_FACTORY, SERVER_SIDE_FALLBACK_BETA } from './llm.constants.js';
+import {
+  ANTHROPIC_CLIENT_FACTORY,
+  SERVER_SIDE_FALLBACK_BETA,
+} from './llm.constants.js';
 import { LlmService, textOf } from './llm.service.js';
 
 const baseEnv = { DATABASE_URL: 'postgres://u:p@localhost:5432/db' };
 
-async function createService(fake: FakeAnthropic, env: Record<string, string> = {}) {
+async function createService(
+  fake: FakeAnthropic,
+  env: Record<string, string> = {},
+) {
   const parsed = envSchema.parse({ ...baseEnv, ...env });
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -20,7 +30,10 @@ async function createService(fake: FakeAnthropic, env: Record<string, string> = 
   return moduleRef.get(LlmService);
 }
 
-const ask = { max_tokens: 1000, messages: [{ role: 'user' as const, content: 'ping' }] };
+const ask = {
+  max_tokens: 1000,
+  messages: [{ role: 'user' as const, content: 'ping' }],
+};
 
 describe('LlmService', () => {
   it('fills in model, effort and server-side fallbacks from config', async () => {
@@ -58,7 +71,10 @@ describe('LlmService', () => {
 
   it('leaves fallbacks out when ANTHROPIC_FALLBACKS=false', async () => {
     const fake = createFakeAnthropic([fakeMessage()]);
-    const llm = await createService(fake, { ANTHROPIC_FALLBACKS: 'false', ANTHROPIC_EFFORT: 'high' });
+    const llm = await createService(fake, {
+      ANTHROPIC_FALLBACKS: 'false',
+      ANTHROPIC_EFFORT: 'high',
+    });
 
     await llm.createMessage(ask);
 
@@ -68,7 +84,9 @@ describe('LlmService', () => {
   });
 
   it('reports usage, estimated cost and duration', async () => {
-    const fake = createFakeAnthropic([fakeMessage({ inputTokens: 1000, outputTokens: 500 })]);
+    const fake = createFakeAnthropic([
+      fakeMessage({ inputTokens: 1000, outputTokens: 500 }),
+    ]);
     const llm = await createService(fake);
 
     const result = await llm.createMessage(ask);
@@ -86,7 +104,11 @@ describe('LlmService', () => {
 
   it('prices the model that actually answered (after a fallback)', async () => {
     const fake = createFakeAnthropic([
-      fakeMessage({ model: 'claude-opus-4-8', inputTokens: 1000, outputTokens: 0 }),
+      fakeMessage({
+        model: 'claude-opus-4-8',
+        inputTokens: 1000,
+        outputTokens: 0,
+      }),
     ]);
     const llm = await createService(fake);
 
@@ -97,11 +119,18 @@ describe('LlmService', () => {
   });
 
   it('passes API errors through unchanged', async () => {
-    const rateLimited = new Anthropic.RateLimitError(429, undefined, 'rate limited', new Headers());
+    const rateLimited = new Anthropic.RateLimitError(
+      429,
+      undefined,
+      'rate limited',
+      new Headers(),
+    );
     const fake = createFakeAnthropic([rateLimited]);
     const llm = await createService(fake);
 
-    await expect(llm.createMessage(ask)).rejects.toBeInstanceOf(Anthropic.RateLimitError);
+    await expect(llm.createMessage(ask)).rejects.toBeInstanceOf(
+      Anthropic.RateLimitError,
+    );
   });
 
   it('creates the client only when first used', async () => {

@@ -25,10 +25,10 @@ export const createPositionSchema = z
     minYearsExperience: z.number().int().min(0).max(50).default(0),
     location: z.string().trim().min(1).max(200).default('Remote'),
   })
-  .refine(
-    (p) => noDuplicates([...p.mustHave, ...p.niceToHave]),
-    { message: 'A requirement cannot be both must-have and nice-to-have', path: ['niceToHave'] },
-  );
+  .refine((p) => noDuplicates([...p.mustHave, ...p.niceToHave]), {
+    message: 'A requirement cannot be both must-have and nice-to-have',
+    path: ['niceToHave'],
+  });
 export type CreatePositionInput = z.infer<typeof createPositionSchema>;
 
 export const listPositionsQuerySchema = z.object({

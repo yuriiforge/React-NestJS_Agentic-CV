@@ -9,7 +9,11 @@ interface ModelPrice {
   cacheWrite: number;
 }
 
-const price = (input: number, output: number, cacheRead: number): ModelPrice => ({
+const price = (
+  input: number,
+  output: number,
+  cacheRead: number,
+): ModelPrice => ({
   input,
   output,
   cacheRead,
@@ -37,7 +41,9 @@ export interface TokenUsage {
   cacheCreationInputTokens: number;
 }
 
-export function toTokenUsage(usage: Anthropic.Beta.Messages.BetaUsage): TokenUsage {
+export function toTokenUsage(
+  usage: Anthropic.Beta.Messages.BetaUsage,
+): TokenUsage {
   return {
     inputTokens: usage.input_tokens,
     outputTokens: usage.output_tokens,
@@ -46,11 +52,37 @@ export function toTokenUsage(usage: Anthropic.Beta.Messages.BetaUsage): TokenUsa
   };
 }
 
+export const NO_USAGE: TokenUsage = {
+  inputTokens: 0,
+  outputTokens: 0,
+  cacheReadInputTokens: 0,
+  cacheCreationInputTokens: 0,
+};
+
+/** Totals over several calls, such as the steps of an agent loop. */
+export function addUsage(a: TokenUsage, b: TokenUsage): TokenUsage {
+  return {
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    cacheReadInputTokens: a.cacheReadInputTokens + b.cacheReadInputTokens,
+    cacheCreationInputTokens:
+      a.cacheCreationInputTokens + b.cacheCreationInputTokens,
+  };
+}
+
+/** A sum of estimates: unknown (null) if any part is unknown. */
+export function addCost(a: number | null, b: number | null): number | null {
+  return a === null || b === null ? null : Math.round((a + b) * 1e6) / 1e6;
+}
+
 /**
  * Estimated cost of one call in USD, or null for a model without a known price.
  * An estimate: it ignores special billing such as fallback credits.
  */
-export function estimateCostUsd(model: string, usage: TokenUsage): number | null {
+export function estimateCostUsd(
+  model: string,
+  usage: TokenUsage,
+): number | null {
   const p = PRICES[model];
   if (!p) return null;
   const usd =

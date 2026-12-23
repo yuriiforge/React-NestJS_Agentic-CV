@@ -2,11 +2,17 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Position } from './position.entity.js';
-import type { CreatePositionInput, ListPositionsQuery } from './positions.schemas.js';
+import type {
+  CreatePositionInput,
+  ListPositionsQuery,
+} from './positions.schemas.js';
 
 @Injectable()
 export class PositionsService {
-  constructor(@InjectRepository(Position) private readonly positions: Repository<Position>) {}
+  constructor(
+    @InjectRepository(Position)
+    private readonly positions: Repository<Position>,
+  ) {}
 
   async create(input: CreatePositionInput): Promise<Position> {
     // insert + returning, not save(): save() first SELECTs to decide insert vs update.
@@ -15,7 +21,9 @@ export class PositionsService {
     return this.findOne(id);
   }
 
-  async list(query: ListPositionsQuery): Promise<{ items: Position[]; total: number }> {
+  async list(
+    query: ListPositionsQuery,
+  ): Promise<{ items: Position[]; total: number }> {
     const [items, total] = await this.positions.findAndCount({
       where: query.status ? { status: query.status } : {},
       // id breaks ties so pages stay stable when rows share a timestamp.

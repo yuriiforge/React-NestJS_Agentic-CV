@@ -5,7 +5,11 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { DataSource } from 'typeorm';
 import { backendEngineerPosition, candidateApplication } from './fixtures.js';
-import { createFakeAnthropic, fakeMessage } from './utils/fake-anthropic.js';
+import {
+  createFakeAnthropic,
+  fakeMessage,
+  fakeToolUse,
+} from './utils/fake-anthropic.js';
 import {
   fakeEvaluationMessage,
   fakeEvaluationOutput,
@@ -148,6 +152,79 @@ describe('Evaluations (e2e)', () => {
       );
 
       await evaluate().expect(503);
+    });
+  });
+
+  describe('choosing the evaluator', () => {
+    it('uses the single-call baseline by default (no trace)', async () => {
+      fake.enqueue(fakeEvaluationMessage());
+
+      const res = await evaluate().expect(201);
+
+      expect(res.body).toMatchObject({
+        evaluator: 'single-call-v1',
+        steps: null,
+        trace: null,
+      });
+    });
+
+    it('runs the agent on request and stores its trace', async () => {
+      fake.enqueue(
+        fakeToolUse([
+          {
+            name: 'search_cv',
+            input: { query: 'NestJS', section: 'experience' },
+          },
+        ]),
+        fakeToolUse([
+          { name: 'submit_evaluation', input: fakeEvaluationOutput() },
+        ]),
+      );
+
+      const res = await evaluate().send({ evaluator: 'agent-v1' }).expect(201);
+
+      expect(res.body).toMatchObject({
+        evaluator: 'agent-v1',
+        verdict: 'strong_fit',
+        steps: 2,
+      });
+      expect(res.body.trace[0].toolCalls[0]).toMatchObject({
+        name: 'search_cv',
+        input: { query: 'NestJS', section: 'experience' },
+        isError: false,
+      });
+      expect(fake.requests).toHaveLength(2);
+
+      // The list leaves traces out; the detail endpoint has it.
+      const listed = (await list().expect(200)).body.items[0];
+      expect(listed).toMatchObject({ id: res.body.id, steps: 2 });
+      expect(listed).not.toHaveProperty('trace');
+      const detail = await request(app.getHttpServer())
+        .get(`/api/evaluations/${res.body.id}`)
+        .expect(200);
+      expect(detail.body).toEqual(res.body);
+    });
+
+    it('answers 400 for an unknown evaluator without calling Claude', async () => {
+      const res = await evaluate().send({ evaluator: 'gpt-judge' }).expect(400);
+
+      expect(res.body.message).toEqual([expect.stringMatching(/^evaluator: /)]);
+      expect(fake.requests).toHaveLength(0);
+    });
+
+    it('answers 502 when the agent stops without an evaluation', async () => {
+      fake.enqueue(fakeMessage({ text: '', stopReason: 'refusal' }));
+
+      await evaluate().send({ evaluator: 'agent-v1' }).expect(502);
+      expect((await list().expect(200)).body.items).toEqual([]);
+    });
+  });
+
+  describe('GET /api/evaluations/:id', () => {
+    it('answers 404 for an unknown id', async () => {
+      await request(app.getHttpServer())
+        .get(`/api/evaluations/${UNKNOWN_ID}`)
+        .expect(404);
     });
   });
 

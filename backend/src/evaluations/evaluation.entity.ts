@@ -15,6 +15,7 @@ import {
   type RequirementAssessment,
   type Verdict,
 } from './evaluation-output.schema.js';
+import type { AgentStep } from './evaluator.js';
 
 /** Postgres returns numeric as a string, to keep precision; costs are small enough for a number. */
 const numericToNumber: ValueTransformer = {
@@ -83,6 +84,10 @@ export class Evaluation {
 
   @Column({ name: 'duration_ms', type: 'integer' })
   durationMs: number;
+
+  /** The agent's turns and tool calls; null for evaluators without a loop. */
+  @Column({ type: 'jsonb', nullable: true })
+  trace: AgentStep[] | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

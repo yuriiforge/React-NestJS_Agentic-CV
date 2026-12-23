@@ -87,3 +87,25 @@ export function fakeMessage(options: FakeMessageOptions = {}): BetaMessage {
     },
   } as unknown as BetaMessage;
 }
+
+let toolUseCounter = 0;
+
+/**
+ * A turn in which the model calls tools (stop_reason "tool_use"), opening with
+ * a thinking block like the real API does, so tests can check it is sent back.
+ */
+export function fakeToolUse(
+  calls: Array<{ name: string; input: unknown }>,
+  options: Omit<FakeMessageOptions, 'content' | 'stopReason'> = {},
+): BetaMessage {
+  const content = [
+    { type: 'thinking', thinking: '', signature: `sig_${++toolUseCounter}` },
+    ...calls.map((call) => ({
+      type: 'tool_use',
+      id: `toolu_fake_${++toolUseCounter}`,
+      name: call.name,
+      input: call.input,
+    })),
+  ] as BetaContentBlock[];
+  return fakeMessage({ ...options, content, stopReason: 'tool_use' });
+}

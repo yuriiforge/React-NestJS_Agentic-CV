@@ -2,7 +2,10 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfigService } from '../config/env.schema.js';
-import { ANTHROPIC_CLIENT_FACTORY, type AnthropicClientFactory } from './llm.constants.js';
+import {
+  ANTHROPIC_CLIENT_FACTORY,
+  type AnthropicClientFactory,
+} from './llm.constants.js';
 import { LlmService } from './llm.service.js';
 
 @Global()

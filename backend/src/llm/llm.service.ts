@@ -7,7 +7,11 @@ import {
   SERVER_SIDE_FALLBACK_BETA,
   type AnthropicClientFactory,
 } from './llm.constants.js';
-import { estimateCostUsd, toTokenUsage, type TokenUsage } from './llm.pricing.js';
+import {
+  estimateCostUsd,
+  toTokenUsage,
+  type TokenUsage,
+} from './llm.pricing.js';
 
 type BetaMessage = Anthropic.Beta.Messages.BetaMessage;
 type CreateParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
@@ -35,14 +39,18 @@ export class LlmService {
 
   constructor(
     @Inject(ConfigService) private readonly config: AppConfigService,
-    @Inject(ANTHROPIC_CLIENT_FACTORY) private readonly createClient: AnthropicClientFactory,
+    @Inject(ANTHROPIC_CLIENT_FACTORY)
+    private readonly createClient: AnthropicClientFactory,
   ) {}
 
   get defaultModel(): string {
     return this.config.get('ANTHROPIC_MODEL', { infer: true });
   }
 
-  async createMessage(request: LlmRequest, options?: Anthropic.RequestOptions): Promise<LlmResult> {
+  async createMessage(
+    request: LlmRequest,
+    options?: Anthropic.RequestOptions,
+  ): Promise<LlmResult> {
     const params = this.withDefaults(request);
     this.client ??= this.createClient();
 
@@ -75,7 +83,9 @@ export class LlmService {
     if (this.config.get('ANTHROPIC_FALLBACKS', { infer: true })) {
       // "default": the API picks the fallback model by refusal category.
       params.fallbacks = request.fallbacks ?? 'default';
-      params.betas = [...new Set([...(request.betas ?? []), SERVER_SIDE_FALLBACK_BETA])];
+      params.betas = [
+        ...new Set([...(request.betas ?? []), SERVER_SIDE_FALLBACK_BETA]),
+      ];
     }
     return params;
   }

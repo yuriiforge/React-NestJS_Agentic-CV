@@ -4,52 +4,62 @@ import {
   HttpException,
   Injectable,
   Logger,
+  NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApplicationsService } from '../applications/applications.service.js';
 import { PositionsService } from '../positions/positions.service.js';
+import { AgentEvaluator } from './agent/agent.evaluator.js';
 import { Evaluation } from './evaluation.entity.js';
 import {
-  EvaluationFailedError,
-  SingleCallEvaluator,
-} from './single-call.evaluator.js';
+  DEFAULT_EVALUATOR,
+  type EvaluatorVersion,
+} from './evaluations.schemas.js';
+import { EvaluationFailedError, type Evaluator } from './evaluator.js';
+import { SingleCallEvaluator } from './single-call.evaluator.js';
 
 @Injectable()
 export class EvaluationsService {
   private readonly logger = new Logger(EvaluationsService.name);
+  private readonly evaluators: Record<EvaluatorVersion, Evaluator>;
 
   constructor(
     @InjectRepository(Evaluation)
     private readonly evaluations: Repository<Evaluation>,
     private readonly applications: ApplicationsService,
     private readonly positions: PositionsService,
-    private readonly evaluator: SingleCallEvaluator,
-  ) {}
+    singleCall: SingleCallEvaluator,
+    agent: AgentEvaluator,
+  ) {
+    this.evaluators = { 'single-call-v1': singleCall, 'agent-v1': agent };
+  }
 
   /** Screens one application against its position with Claude and stores the result. */
-  async evaluate(applicationId: string): Promise<Evaluation> {
+  async evaluate(
+    applicationId: string,
+    version: EvaluatorVersion = DEFAULT_EVALUATOR,
+  ): Promise<Evaluation> {
     const application = await this.applications.findOne(applicationId); // 404 if missing
     const position = await this.positions.findOne(application.positionId);
 
     let draft;
     try {
-      draft = await this.evaluator.evaluate(position, application);
+      draft = await this.evaluators[version].evaluate(position, application);
     } catch (error) {
       throw this.toHttpError(error, applicationId);
     }
 
     this.logger.log(
-      `Evaluated application ${applicationId}: ${draft.verdict} (${draft.score}) by ${draft.model}, ` +
+      `Evaluated application ${applicationId} with ${draft.evaluator}: ${draft.verdict} (${draft.score}) ` +
+        `by ${draft.model}, ${draft.trace ? `${draft.trace.length} steps, ` : ''}` +
         `${draft.durationMs} ms, $${draft.costUsd ?? '?'}`,
     );
-    const result = await this.evaluations.insert(
+    // A new entity, so save() is a plain INSERT; it returns the generated id and createdAt.
+    return this.evaluations.save(
       this.evaluations.create({ ...draft, applicationId }),
     );
-    return this.evaluations.findOneByOrFail({
-      id: (result.identifiers[0] as { id: string }).id,
-    });
   }
 
   /** Every evaluation of one application, newest first. */
@@ -61,12 +71,26 @@ export class EvaluationsService {
     });
   }
 
+  async findOne(id: string): Promise<Evaluation> {
+    const evaluation = await this.evaluations.findOneBy({ id });
+    if (!evaluation) throw new NotFoundException(`Evaluation ${id} not found`);
+    return evaluation;
+  }
+
   /** Claude problems become 502 (a bad answer) or 503 (can't reach or use Claude right now). */
   private toHttpError(error: unknown, applicationId: string): unknown {
     if (error instanceof HttpException) return error;
     this.logger.warn(
       `Evaluation of application ${applicationId} failed: ${String(error)}`,
     );
+    if (error instanceof EvaluationFailedError && error.trace) {
+      // A failed agent run isn't stored; its steps go to the log for debugging.
+      const steps = error.trace.map(
+        (s) =>
+          `#${s.step} ${s.stopReason}: ${s.toolCalls.map((c) => `${c.name}${c.isError ? '(rejected)' : ''}`).join(', ') || 'no tools'}`,
+      );
+      this.logger.warn(`Agent steps: ${steps.join(' | ')}`);
+    }
 
     if (error instanceof EvaluationFailedError) {
       return new BadGatewayException(error.message);

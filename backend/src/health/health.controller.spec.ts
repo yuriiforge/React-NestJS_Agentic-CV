@@ -31,6 +31,8 @@ describe('HealthController', () => {
   it('answers 503 when the database is down', async () => {
     query.mockRejectedValue(new Error('connect ECONNREFUSED'));
 
-    await expect(controller.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(controller.check()).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
   });
 });

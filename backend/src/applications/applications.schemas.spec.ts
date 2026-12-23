@@ -28,7 +28,10 @@ describe('createApplicationSchema', () => {
   });
 
   it('lowercases and trims the email', () => {
-    const parsed = createApplicationSchema.parse({ ...minimal, email: '  Taras@Example.COM ' });
+    const parsed = createApplicationSchema.parse({
+      ...minimal,
+      email: '  Taras@Example.COM ',
+    });
     expect(parsed.email).toBe('taras@example.com');
   });
 
@@ -37,11 +40,17 @@ describe('createApplicationSchema', () => {
       ...minimal,
       experience: [{ title: 'Dev', company: 'Acme', startDate: '2024-01' }],
     });
-    expect(parsed.experience[0]).toMatchObject({ endDate: null, description: '' });
+    expect(parsed.experience[0]).toMatchObject({
+      endDate: null,
+      description: '',
+    });
   });
 
   it('accepts a complete experience entry', () => {
-    expect(createApplicationSchema.safeParse({ ...minimal, experience: [job] }).success).toBe(true);
+    expect(
+      createApplicationSchema.safeParse({ ...minimal, experience: [job] })
+        .success,
+    ).toBe(true);
   });
 
   it.each([
@@ -50,10 +59,15 @@ describe('createApplicationSchema', () => {
     ['duplicate skills', { skills: ['React', 'react'] }],
     ['negative years', { totalYearsExperience: -1 }],
     ['a non-http link', { links: ['javascript:alert(1)'] }],
-    ['too many links', { links: Array.from({ length: 6 }, (_, i) => `https://x.com/${i}`) }],
+    [
+      'too many links',
+      { links: Array.from({ length: 6 }, (_, i) => `https://x.com/${i}`) },
+    ],
     ['an unknown field', { age: 30 }],
   ])('rejects %s', (_, override) => {
-    expect(createApplicationSchema.safeParse({ ...minimal, ...override }).success).toBe(false);
+    expect(
+      createApplicationSchema.safeParse({ ...minimal, ...override }).success,
+    ).toBe(false);
   });
 
   it.each([

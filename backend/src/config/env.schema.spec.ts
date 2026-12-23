@@ -17,19 +17,28 @@ describe('envSchema', () => {
       ANTHROPIC_FALLBACKS: true,
       ANTHROPIC_TIMEOUT_MS: 120_000,
       ANTHROPIC_MAX_RETRIES: 2,
+      AGENT_MAX_STEPS: 10,
+      AGENT_MAX_COST_USD: 1,
     });
   });
 
   it('treats ANTHROPIC_API_KEY as optional; empty means not set', () => {
     expect(envSchema.parse({ DATABASE_URL }).ANTHROPIC_API_KEY).toBeUndefined();
-    expect(envSchema.parse({ DATABASE_URL, ANTHROPIC_API_KEY: '  ' }).ANTHROPIC_API_KEY).toBeUndefined();
-    expect(envSchema.parse({ DATABASE_URL, ANTHROPIC_API_KEY: ' sk-ant-x ' }).ANTHROPIC_API_KEY).toBe(
-      'sk-ant-x',
-    );
+    expect(
+      envSchema.parse({ DATABASE_URL, ANTHROPIC_API_KEY: '  ' })
+        .ANTHROPIC_API_KEY,
+    ).toBeUndefined();
+    expect(
+      envSchema.parse({ DATABASE_URL, ANTHROPIC_API_KEY: ' sk-ant-x ' })
+        .ANTHROPIC_API_KEY,
+    ).toBe('sk-ant-x');
   });
 
   it('rejects an unknown ANTHROPIC_EFFORT', () => {
-    expect(envSchema.safeParse({ DATABASE_URL, ANTHROPIC_EFFORT: 'extreme' }).success).toBe(false);
+    expect(
+      envSchema.safeParse({ DATABASE_URL, ANTHROPIC_EFFORT: 'extreme' })
+        .success,
+    ).toBe(false);
   });
 
   it('coerces PORT from a string', () => {
@@ -37,38 +46,52 @@ describe('envSchema', () => {
   });
 
   it.each(['abc', '0', '70000', '3000.5', ''])('rejects PORT=%j', (port) => {
-    expect(envSchema.safeParse({ DATABASE_URL, PORT: port }).success).toBe(false);
+    expect(envSchema.safeParse({ DATABASE_URL, PORT: port }).success).toBe(
+      false,
+    );
   });
 
   it('rejects an unknown NODE_ENV', () => {
-    expect(envSchema.safeParse({ DATABASE_URL, NODE_ENV: 'staging' }).success).toBe(false);
+    expect(
+      envSchema.safeParse({ DATABASE_URL, NODE_ENV: 'staging' }).success,
+    ).toBe(false);
   });
 
   it('requires DATABASE_URL', () => {
     expect(envSchema.safeParse({}).success).toBe(false);
   });
 
-  it.each(['postgresql://u:p@db:5432/x', 'postgres://localhost/x'])('accepts DATABASE_URL=%s', (url) => {
-    expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(true);
-  });
+  it.each(['postgresql://u:p@db:5432/x', 'postgres://localhost/x'])(
+    'accepts DATABASE_URL=%s',
+    (url) => {
+      expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(true);
+    },
+  );
 
-  it.each(['mysql://u:p@db/x', 'not a url'])('rejects DATABASE_URL=%s', (url) => {
-    expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(false);
-  });
+  it.each(['mysql://u:p@db/x', 'not a url'])(
+    'rejects DATABASE_URL=%s',
+    (url) => {
+      expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(false);
+    },
+  );
 
   it.each([
     ['false', false],
     ['0', false],
     ['true', true],
   ])('parses DB_RUN_MIGRATIONS=%s', (value, expected) => {
-    expect(envSchema.parse({ DATABASE_URL, DB_RUN_MIGRATIONS: value }).DB_RUN_MIGRATIONS).toBe(
-      expected,
-    );
+    expect(
+      envSchema.parse({ DATABASE_URL, DB_RUN_MIGRATIONS: value })
+        .DB_RUN_MIGRATIONS,
+    ).toBe(expected);
   });
 });
 
 describe('AppConfigModule', () => {
-  const saved = { PORT: process.env.PORT, DATABASE_URL: process.env.DATABASE_URL };
+  const saved = {
+    PORT: process.env.PORT,
+    DATABASE_URL: process.env.DATABASE_URL,
+  };
 
   afterEach(() => {
     for (const [key, value] of Object.entries(saved)) {
@@ -82,7 +105,9 @@ describe('AppConfigModule', () => {
     process.env.PORT = '4321';
     process.env.DATABASE_URL = DATABASE_URL;
     const { AppConfigModule } = await import('./app-config.module.js');
-    const moduleRef = await Test.createTestingModule({ imports: [AppConfigModule] }).compile();
+    const moduleRef = await Test.createTestingModule({
+      imports: [AppConfigModule],
+    }).compile();
 
     const config = moduleRef.get<AppConfigService>(ConfigService);
     expect(config.get('PORT', { infer: true })).toBe(4321);
@@ -95,8 +120,8 @@ describe('AppConfigModule', () => {
     process.env.DATABASE_URL = DATABASE_URL;
     const { AppConfigModule } = await import('./app-config.module.js');
 
-    await expect(Test.createTestingModule({ imports: [AppConfigModule] }).compile()).rejects.toThrow(
-      /PORT/,
-    );
+    await expect(
+      Test.createTestingModule({ imports: [AppConfigModule] }).compile(),
+    ).rejects.toThrow(/PORT/);
   });
 });

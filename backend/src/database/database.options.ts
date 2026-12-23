@@ -2,7 +2,10 @@ import type { DataSourceOptions } from 'typeorm';
 import type { Env } from '../config/env.schema.js';
 import { migrations } from './migrations/index.js';
 
-export type PostgresConnectionOptions = Extract<DataSourceOptions, { type: 'postgres' }>;
+export type PostgresConnectionOptions = Extract<
+  DataSourceOptions,
+  { type: 'postgres' }
+>;
 
 /**
  * Options shared by the Nest app (database.module.ts) and the TypeORM CLI

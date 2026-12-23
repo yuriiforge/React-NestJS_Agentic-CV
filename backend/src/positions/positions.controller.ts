@@ -36,7 +36,9 @@ export class PositionsController {
   }
 
   @Get(':id')
-  async findOne(@Param('id', { schema: positionIdSchema }) id: string): Promise<PositionResponse> {
+  async findOne(
+    @Param('id', { schema: positionIdSchema }) id: string,
+  ): Promise<PositionResponse> {
     return toPositionResponse(await this.positions.findOne(id));
   }
 }

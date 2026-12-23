@@ -28,7 +28,12 @@ export class Position {
   mustHave: string[];
 
   /** Requirements that raise the score but don't disqualify. */
-  @Column({ name: 'nice_to_have', type: 'text', array: true, default: () => "'{}'" })
+  @Column({
+    name: 'nice_to_have',
+    type: 'text',
+    array: true,
+    default: () => "'{}'",
+  })
   niceToHave: string[];
 
   @Column({ name: 'min_years_experience', type: 'smallint', default: 0 })
@@ -37,7 +42,12 @@ export class Position {
   @Column({ type: 'varchar', length: 200, default: 'Remote' })
   location: string;
 
-  @Column({ type: 'enum', enum: POSITION_STATUSES, enumName: 'position_status', default: 'open' })
+  @Column({
+    type: 'enum',
+    enum: POSITION_STATUSES,
+    enumName: 'position_status',
+    default: 'open',
+  })
   status: PositionStatus;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

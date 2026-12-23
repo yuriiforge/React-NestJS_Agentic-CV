@@ -5,11 +5,11 @@ import { z } from 'zod';
  * Every environment variable the backend reads is declared here.
  * ConfigModule validates process.env (and .env) against this schema at startup,
  * so a missing or malformed value stops the app before it serves a request.
- *
- * Later milestones add their variables here (Anthropic API, ...).
  */
 export const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  NODE_ENV: z
+    .enum(['development', 'test', 'production'])
+    .default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 
   /** e.g. postgres://hiring:hiring@localhost:5432/hiring */
@@ -32,12 +32,25 @@ export const envSchema = z.object({
     .transform((key) => key || undefined),
   ANTHROPIC_MODEL: z.string().trim().min(1).default('claude-opus-5-5'),
   /** How hard the model thinks: more effort = better on hard cases, more tokens. */
-  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  ANTHROPIC_EFFORT: z
+    .enum(['low', 'medium', 'high', 'xhigh', 'max'])
+    .default('medium'),
   /** Server-side fallback: if the model declines a request, the API retries it on a fallback model. */
   ANTHROPIC_FALLBACKS: z.stringbool().default(true),
-  ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600_000).default(120_000),
+  ANTHROPIC_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(1000)
+    .max(600_000)
+    .default(120_000),
   /** The SDK retries 429/5xx/connection errors with backoff. */
   ANTHROPIC_MAX_RETRIES: z.coerce.number().int().min(0).max(10).default(2),
+
+  // ---- Screening agent (evaluator v2) ----
+  /** Most model turns one agent evaluation may take. */
+  AGENT_MAX_STEPS: z.coerce.number().int().min(1).max(50).default(10),
+  /** Most estimated USD one agent evaluation may spend; it stops once the total goes over. */
+  AGENT_MAX_COST_USD: z.coerce.number().positive().max(100).default(1),
 });
 
 export type Env = z.infer<typeof envSchema>;

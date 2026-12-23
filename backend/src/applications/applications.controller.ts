@@ -22,16 +22,22 @@ export class ApplicationsController {
     @Param('positionId', { schema: uuidSchema }) positionId: string,
     @Body({ schema: createApplicationSchema }) body: CreateApplicationInput,
   ): Promise<ApplicationResponse> {
-    return toApplicationResponse(await this.applications.create(positionId, body));
+    return toApplicationResponse(
+      await this.applications.create(positionId, body),
+    );
   }
 
   /** The candidates for one position, newest first. */
   @Get('positions/:positionId/applications')
   async listForPosition(
     @Param('positionId', { schema: uuidSchema }) positionId: string,
-    @Query({ schema: listApplicationsQuerySchema }) query: ListApplicationsQuery,
+    @Query({ schema: listApplicationsQuerySchema })
+    query: ListApplicationsQuery,
   ): Promise<ApplicationListResponse> {
-    const { items, total } = await this.applications.listForPosition(positionId, query);
+    const { items, total } = await this.applications.listForPosition(
+      positionId,
+      query,
+    );
     return {
       items: items.map(toApplicationSummary),
       total,
@@ -41,7 +47,9 @@ export class ApplicationsController {
   }
 
   @Get('applications/:id')
-  async findOne(@Param('id', { schema: uuidSchema }) id: string): Promise<ApplicationResponse> {
+  async findOne(
+    @Param('id', { schema: uuidSchema }) id: string,
+  ): Promise<ApplicationResponse> {
     return toApplicationResponse(await this.applications.findOne(id));
   }
 }

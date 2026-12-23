@@ -6,7 +6,8 @@
  * (`npm run db:test` from the repo root, port 5433).
  */
 export const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://hiring:hiring@localhost:5433/hiring_test';
+  process.env.TEST_DATABASE_URL ??
+  'postgres://hiring:hiring@localhost:5433/hiring_test';
 
 export const e2eEnv = {
   NODE_ENV: 'test',

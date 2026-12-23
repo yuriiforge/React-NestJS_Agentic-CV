@@ -5,7 +5,11 @@ import { createApplicationSchema } from '../../applications/applications.schemas
 import { ApplicationsService } from '../../applications/applications.service.js';
 import { createPositionSchema } from '../../positions/positions.schemas.js';
 import { PositionsService } from '../../positions/positions.service.js';
-import { seedApplications, seedPositions, type SeedPositionKey } from './seed-data.js';
+import {
+  seedApplications,
+  seedPositions,
+  type SeedPositionKey,
+} from './seed-data.js';
 
 export interface SeedOptions {
   /** Delete all positions and applications first. */
@@ -27,7 +31,9 @@ export async function seedDatabase(
   const dataSource = app.get<DataSource>(getDataSourceToken());
 
   if (options.reset) {
-    await dataSource.query('TRUNCATE applications, positions RESTART IDENTITY CASCADE');
+    await dataSource.query(
+      'TRUNCATE applications, positions RESTART IDENTITY CASCADE',
+    );
   } else {
     const [{ count }] = await dataSource.query<{ count: string }[]>(
       'SELECT count(*)::text AS count FROM positions',
@@ -44,8 +50,13 @@ export async function seedDatabase(
   const applicationsService = app.get(ApplicationsService);
 
   const positionIds = {} as Record<SeedPositionKey, string>;
-  for (const [key, input] of Object.entries(seedPositions) as [SeedPositionKey, unknown][]) {
-    const position = await positionsService.create(createPositionSchema.parse(input));
+  for (const [key, input] of Object.entries(seedPositions) as [
+    SeedPositionKey,
+    unknown,
+  ][]) {
+    const position = await positionsService.create(
+      createPositionSchema.parse(input),
+    );
     positionIds[key] = position.id;
   }
 

@@ -20,10 +20,8 @@ import { LlmService } from '../llm/llm.service.js';
 import type { Position } from '../positions/position.entity.js';
 import { evaluationOutputFormat } from './evaluation-output.schema.js';
 import { EVALUATOR_SYSTEM_PROMPT } from './evaluator.prompt.js';
-import {
-  EvaluationFailedError,
-  SingleCallEvaluator,
-} from './single-call.evaluator.js';
+import { EvaluationFailedError } from './evaluator.js';
+import { SingleCallEvaluator } from './single-call.evaluator.js';
 
 const position = {
   id: 'p1',
@@ -121,17 +119,15 @@ describe('SingleCallEvaluator', () => {
 
   it("puts requirements in the position's order and wording, whatever the model wrote", async () => {
     const output = fakeEvaluationOutput();
-    const shuffled = [...output.requirements]
-      .reverse()
-      .map((r, i) =>
-        i === 0
-          ? {
-              ...r,
-              requirement: `  ${r.requirement.toUpperCase()} `,
-              kind: 'must_have' as const,
-            }
-          : r,
-      );
+    const shuffled = [...output.requirements].reverse().map((r, i) =>
+      i === 0
+        ? {
+            ...r,
+            requirement: `  ${r.requirement.toUpperCase()} `,
+            kind: 'must_have' as const,
+          }
+        : r,
+    );
     const { run } = await evaluateWith(
       fakeEvaluationMessage({ ...output, requirements: shuffled }),
     );

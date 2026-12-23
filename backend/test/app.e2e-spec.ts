@@ -28,7 +28,9 @@ describe('App (e2e)', () => {
   it('connects to the test database and applies all migrations at startup', async () => {
     const dataSource = app.get<DataSource>(getDataSourceToken());
 
-    const [{ db }] = await dataSource.query<{ db: string }[]>('SELECT current_database() AS db');
+    const [{ db }] = await dataSource.query<{ db: string }[]>(
+      'SELECT current_database() AS db',
+    );
     expect(db).toBe('hiring_test');
 
     expect(await dataSource.showMigrations()).toBe(false); // false = nothing pending

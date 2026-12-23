@@ -19,7 +19,8 @@ describe('Positions (e2e)', () => {
     await app.close();
   });
 
-  const create = (body: object) => request(app.getHttpServer()).post('/api/positions').send(body);
+  const create = (body: object) =>
+    request(app.getHttpServer()).post('/api/positions').send(body);
 
   describe('POST /api/positions', () => {
     it('creates a position and returns it', async () => {
@@ -37,7 +38,11 @@ describe('Positions (e2e)', () => {
         mustHave: ['React'],
       }).expect(201);
 
-      expect(res.body).toMatchObject({ niceToHave: [], minYearsExperience: 0, location: 'Remote' });
+      expect(res.body).toMatchObject({
+        niceToHave: [],
+        minYearsExperience: 0,
+        location: 'Remote',
+      });
     });
 
     it('rejects an invalid body with every problem listed', async () => {
@@ -89,18 +94,25 @@ describe('Positions (e2e)', () => {
       expect(res.body.total).toBe(3);
       expect(res.body.limit).toBe(2);
       expect(res.body.offset).toBe(0);
-      expect(res.body.items.map((p: { title: string }) => p.title)).toEqual(['Third', 'Second']);
+      expect(res.body.items.map((p: { title: string }) => p.title)).toEqual([
+        'Third',
+        'Second',
+      ]);
 
       const next = await request(app.getHttpServer())
         .get('/api/positions?limit=2&offset=2')
         .expect(200);
-      expect(next.body.items.map((p: { title: string }) => p.title)).toEqual(['First']);
+      expect(next.body.items.map((p: { title: string }) => p.title)).toEqual([
+        'First',
+      ]);
     });
 
     it('filters by status', async () => {
       await create(backendEngineer).expect(201);
 
-      const open = await request(app.getHttpServer()).get('/api/positions?status=open').expect(200);
+      const open = await request(app.getHttpServer())
+        .get('/api/positions?status=open')
+        .expect(200);
       const closed = await request(app.getHttpServer())
         .get('/api/positions?status=closed')
         .expect(200);
@@ -110,7 +122,9 @@ describe('Positions (e2e)', () => {
     });
 
     it('rejects invalid paging', async () => {
-      await request(app.getHttpServer()).get('/api/positions?limit=500').expect(400);
+      await request(app.getHttpServer())
+        .get('/api/positions?limit=500')
+        .expect(400);
     });
   });
 });

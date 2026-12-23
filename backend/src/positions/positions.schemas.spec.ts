@@ -1,4 +1,7 @@
-import { createPositionSchema, listPositionsQuerySchema } from './positions.schemas.js';
+import {
+  createPositionSchema,
+  listPositionsQuerySchema,
+} from './positions.schemas.js';
 
 const valid = {
   title: 'Senior Backend Engineer',
@@ -17,7 +20,11 @@ describe('createPositionSchema', () => {
   });
 
   it('trims text', () => {
-    const parsed = createPositionSchema.parse({ ...valid, title: '  Dev  ', mustHave: [' Go '] });
+    const parsed = createPositionSchema.parse({
+      ...valid,
+      title: '  Dev  ',
+      mustHave: [' Go '],
+    });
     expect(parsed.title).toBe('Dev');
     expect(parsed.mustHave).toEqual(['Go']);
   });
@@ -32,19 +39,26 @@ describe('createPositionSchema', () => {
     ['an empty title', { title: '' }],
     ['an unknown field', { salary: 100 }],
   ])('rejects %s', (_, override) => {
-    expect(createPositionSchema.safeParse({ ...valid, ...override }).success).toBe(false);
+    expect(
+      createPositionSchema.safeParse({ ...valid, ...override }).success,
+    ).toBe(false);
   });
 });
 
 describe('listPositionsQuerySchema', () => {
   it('coerces paging from query strings and applies defaults', () => {
-    expect(listPositionsQuerySchema.parse({ limit: '5' })).toEqual({ limit: 5, offset: 0 });
+    expect(listPositionsQuerySchema.parse({ limit: '5' })).toEqual({
+      limit: 5,
+      offset: 0,
+    });
   });
 
-  it.each([{ limit: '0' }, { limit: '101' }, { offset: '-1' }, { status: 'archived' }])(
-    'rejects %j',
-    (query) => {
-      expect(listPositionsQuerySchema.safeParse(query).success).toBe(false);
-    },
-  );
+  it.each([
+    { limit: '0' },
+    { limit: '101' },
+    { offset: '-1' },
+    { status: 'archived' },
+  ])('rejects %j', (query) => {
+    expect(listPositionsQuerySchema.safeParse(query).success).toBe(false);
+  });
 });

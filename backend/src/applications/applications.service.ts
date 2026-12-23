@@ -1,9 +1,16 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { PositionsService } from '../positions/positions.service.js';
 import { Application } from './application.entity.js';
-import type { CreateApplicationInput, ListApplicationsQuery } from './applications.schemas.js';
+import type {
+  CreateApplicationInput,
+  ListApplicationsQuery,
+} from './applications.schemas.js';
 
 /** Postgres error code for a unique constraint violation. */
 const UNIQUE_VIOLATION = '23505';
@@ -11,14 +18,20 @@ const UNIQUE_VIOLATION = '23505';
 @Injectable()
 export class ApplicationsService {
   constructor(
-    @InjectRepository(Application) private readonly applications: Repository<Application>,
+    @InjectRepository(Application)
+    private readonly applications: Repository<Application>,
     private readonly positions: PositionsService,
   ) {}
 
-  async create(positionId: string, input: CreateApplicationInput): Promise<Application> {
+  async create(
+    positionId: string,
+    input: CreateApplicationInput,
+  ): Promise<Application> {
     const position = await this.positions.findOne(positionId); // 404 if missing
     if (position.status !== 'open') {
-      throw new ConflictException('This position is closed and no longer accepts applications');
+      throw new ConflictException(
+        'This position is closed and no longer accepts applications',
+      );
     }
 
     try {
@@ -33,7 +46,9 @@ export class ApplicationsService {
         error instanceof QueryFailedError &&
         (error.driverError as { code?: string }).code === UNIQUE_VIOLATION
       ) {
-        throw new ConflictException('An application with this email already exists for this position');
+        throw new ConflictException(
+          'An application with this email already exists for this position',
+        );
       }
       throw error;
     }
@@ -55,7 +70,8 @@ export class ApplicationsService {
 
   async findOne(id: string): Promise<Application> {
     const application = await this.applications.findOneBy({ id });
-    if (!application) throw new NotFoundException(`Application ${id} not found`);
+    if (!application)
+      throw new NotFoundException(`Application ${id} not found`);
     return application;
   }
 }

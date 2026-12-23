@@ -30,7 +30,9 @@ describe('Applications (e2e)', () => {
   });
 
   const apply = (body: object, toPosition = positionId) =>
-    request(app.getHttpServer()).post(`/api/positions/${toPosition}/applications`).send(body);
+    request(app.getHttpServer())
+      .post(`/api/positions/${toPosition}/applications`)
+      .send(body);
 
   describe('POST /api/positions/:positionId/applications', () => {
     it('stores the full CV and returns it', async () => {
@@ -49,7 +51,12 @@ describe('Applications (e2e)', () => {
         skills: ['TypeScript'],
       }).expect(201);
 
-      expect(res.body).toMatchObject({ experience: [], education: [], phone: null, links: [] });
+      expect(res.body).toMatchObject({
+        experience: [],
+        education: [],
+        phone: null,
+        links: [],
+      });
     });
 
     it('answers 404 for an unknown position', async () => {
@@ -58,7 +65,10 @@ describe('Applications (e2e)', () => {
 
     it('answers 409 when the position is closed', async () => {
       const dataSource = app.get<DataSource>(getDataSourceToken());
-      await dataSource.query(`UPDATE positions SET status = 'closed' WHERE id = $1`, [positionId]);
+      await dataSource.query(
+        `UPDATE positions SET status = 'closed' WHERE id = $1`,
+        [positionId],
+      );
 
       const res = await apply(candidateApplication).expect(409);
       expect(res.body.message).toMatch(/closed/);
@@ -67,7 +77,10 @@ describe('Applications (e2e)', () => {
     it('answers 409 for a second application with the same email (any case)', async () => {
       await apply(candidateApplication).expect(201);
 
-      await apply({ ...candidateApplication, email: 'OLENA.Kovalenko@Example.com' }).expect(409);
+      await apply({
+        ...candidateApplication,
+        email: 'OLENA.Kovalenko@Example.com',
+      }).expect(409);
     });
 
     it('allows the same candidate to apply to a different position', async () => {
@@ -83,11 +96,15 @@ describe('Applications (e2e)', () => {
     it('points validation errors at the exact field', async () => {
       const res = await apply({
         ...candidateApplication,
-        experience: [{ ...candidateApplication.experience[1], endDate: '2018-01' }],
+        experience: [
+          { ...candidateApplication.experience[1], endDate: '2018-01' },
+        ],
       }).expect(400);
 
       expect(res.body.message).toEqual([
-        expect.stringMatching(/^experience\.0\.endDate: endDate cannot be before startDate/),
+        expect.stringMatching(
+          /^experience\.0\.endDate: endDate cannot be before startDate/,
+        ),
       ]);
     });
   });
@@ -95,9 +112,11 @@ describe('Applications (e2e)', () => {
   describe('GET /api/positions/:positionId/applications', () => {
     it("lists only that position's candidates as summaries, newest first", async () => {
       await apply(candidateApplication).expect(201);
-      await apply({ ...candidateApplication, fullName: 'Second', email: 'second@example.com' }).expect(
-        201,
-      );
+      await apply({
+        ...candidateApplication,
+        fullName: 'Second',
+        email: 'second@example.com',
+      }).expect(201);
       const other = await request(app.getHttpServer())
         .post('/api/positions')
         .send({ ...backendEngineerPosition, title: 'Other' })
@@ -109,10 +128,9 @@ describe('Applications (e2e)', () => {
         .expect(200);
 
       expect(res.body.total).toBe(2);
-      expect(res.body.items.map((a: { fullName: string }) => a.fullName)).toEqual([
-        'Second',
-        'Olena Kovalenko',
-      ]);
+      expect(
+        res.body.items.map((a: { fullName: string }) => a.fullName),
+      ).toEqual(['Second', 'Olena Kovalenko']);
       expect(res.body.items[1]).toMatchObject({
         currentTitle: 'Backend Engineer at Fintech Co',
         totalYearsExperience: 6,
@@ -123,7 +141,9 @@ describe('Applications (e2e)', () => {
     });
 
     it('answers 404 for an unknown position', async () => {
-      await request(app.getHttpServer()).get(`/api/positions/${UNKNOWN_ID}/applications`).expect(404);
+      await request(app.getHttpServer())
+        .get(`/api/positions/${UNKNOWN_ID}/applications`)
+        .expect(404);
     });
   });
 
@@ -139,8 +159,12 @@ describe('Applications (e2e)', () => {
     });
 
     it('answers 404 for an unknown id and 400 for a non-uuid', async () => {
-      await request(app.getHttpServer()).get(`/api/applications/${UNKNOWN_ID}`).expect(404);
-      await request(app.getHttpServer()).get('/api/applications/abc').expect(400);
+      await request(app.getHttpServer())
+        .get(`/api/applications/${UNKNOWN_ID}`)
+        .expect(404);
+      await request(app.getHttpServer())
+        .get('/api/applications/abc')
+        .expect(400);
     });
   });
 });
