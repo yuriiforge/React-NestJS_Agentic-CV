@@ -37,6 +37,8 @@ The credentials are for local development only. To override them, set `POSTGRES_
 
 ## Claude (Anthropic API)
 
+**How the AI part works** (what the screener is responsible for, what it sees, the agent loop and its tools, failures, safety and how quality is measured): [docs/how-the-ai-works.md](docs/how-the-ai-works.md).
+
 The screening features call Claude through `LlmService` (`backend/src/llm/`). The app and every test run without credentials; you only need them for real AI calls.
 
 1. Get credentials. The easiest way on your own machine is `ant auth login` (a browser sign-in to a Claude Console account, no key to copy). The alternative is an API key from the Console. **Inside Docker you need the key**, because the container can't see the host's sign-in.
@@ -76,6 +78,29 @@ npm run db:test                       # start the disposable test database (port
 npm run test:e2e --prefix backend     # boots the real app against it
 ```
 
+## Screening eval
+
+`npm run eval` measures how well each evaluator screens: it runs them on the 11 seed candidates (labels and the reason for each in `backend/src/database/seed/seed-data.ts`, two of them traps: keyword stuffing and a prompt injection in the CV) and grades the verdicts in code, with no LLM judge. It needs credentials and **costs real money**, so start with a pilot on a couple of cases.
+
+```bash
+npm run eval -- --mock                                                # free, no key: the whole pipeline with Claude replaced by keyword rules
+npm run eval -- --cases backend-olena-kovalenko,backend-alex-rivera   # pilot: 2 cases, both variants
+npm run eval                                                          # all cases, baseline and v1
+npm run eval -- --variant v1 --reps 3                                 # repeat to see the run-to-run noise
+```
+
+Options: `--variant baseline|v1` (default both; `baseline` is `single-call-v1`, `v1` is `agent-v1`), `--reps`, `--cases` (comma-separated ids such as `ai-mateo-fernandez`), `--concurrency`, `--timeout-s` (per attempt), `--fresh` (start the variant over), `--out` (default `evals/screening`), `--mock`. `npm run eval` runs inside the API container. `npm run eval --prefix backend` runs on the host, after you copy `backend/.env.example` to `backend/.env`. The eval doesn't use the database, but the config check still wants `DATABASE_URL`.
+
+`--mock` runs the real evaluators, tools, checks, agent loop and report, with Claude's answers coming from keyword rules. It's free, needs no key, and shows what a run produces. Its verdicts measure the rules, not Claude, and its cost is a guess from text length. Its output goes to `backend/evals/screening-mock/` (git-ignored), and the report says MOCK at the top.
+
+Output goes to `backend/evals/screening/`:
+
+- `summary.md`: per variant, **Advance OK** (advanced or rejected as the label says, with a 95% interval), exact verdict, recall (good candidates advanced), specificity (weak ones rejected), score in band, cost, median latency and tool calls; then each case's verdict per variant.
+- `<variant>/results.jsonl`: one row per graded attempt. `errors.jsonl`: failed attempts (timeout, refusal, step or cost limit, API error, no credentials) with their class. These are never counted in the rates, but their spend is.
+- `<variant>/traces/`: the full transcript of each attempt (git-ignored).
+
+A run writes each attempt as soon as it finishes, so after a crash or Ctrl+C, running the same command again continues where it stopped: graded attempts are kept and failed ones are retried. An answer from a model other than `ANTHROPIC_MODEL` (a server-side fallback after a refusal) is recorded as `model_mismatch` and not graded. With 11 cases the intervals are wide: treat a small difference between variants as noise unless it holds over several reps.
+
 ## Database migrations
 
 TypeORM with `synchronize` off: every schema change is a migration that you review and commit. By default, pending migrations run when the app starts (`DB_RUN_MIGRATIONS=true`).
@@ -112,7 +137,7 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **B8 Evaluator v1 (baseline)**: one structured-output call that returns a verdict (`strong_fit`, `possible_fit` or `not_fit`), a score, an assessment of each requirement with evidence, concerns and interview questions. `POST /api/applications/:id/evaluations`; every run is stored. The model never sees contact details (name, email, phone, location).
 - [x] **B9 Evaluator v2 (agent)**: a hand-written tool-use loop with `search_cv`, `calculate_experience` and `submit_evaluation`, a step limit and a cost budget (`AGENT_MAX_STEPS`, `AGENT_MAX_COST_USD`). Each step is saved as a trace. Run it with `{ "evaluator": "agent-v1" }`.
 - [x] **B10 Batch screening**: `POST /api/positions/:id/screen` runs the evaluator in a loop over pending applications (limited concurrency, a status for each application, a cost budget, one run per position at a time). `GET /api/positions/:id/ranking` returns candidates ranked by score.
-- [ ] **B11 Eval harness**: labeled sample candidates, `npm run eval`, and a report of accuracy, cost and latency, comparing v1 and v2
+- [x] **B11 Eval harness**: labeled sample candidates, `npm run eval`, and a report of accuracy, cost and latency, comparing v1 and v2
 - [ ] **B12 Guardrails**: a test that no evaluator sends contact details to the model, a human decision endpoint (advance or reject), and an audit log
 
 ### Phase 3: Frontend

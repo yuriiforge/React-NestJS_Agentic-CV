@@ -57,6 +57,9 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-hiring}:${POSTGRES_PASSWORD:-hiring}@db:5432/${POSTGRES_DB:-hiring}
     ports:
       - "3000:3000"
+    volumes:
+      # `npm run eval` writes its results here, so they land in backend/evals/ on the host.
+      - ./backend/evals:/app/evals
     depends_on:
       db:
         condition: service_healthy

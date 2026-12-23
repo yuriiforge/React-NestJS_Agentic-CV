@@ -28,7 +28,8 @@
     "migration:show": "nest build && typeorm -d dist/database/data-source.js migration:show",
     "seed": "nest build && node dist/database/seed/seed.cli.js",
     "seed:reset": "nest build && node dist/database/seed/seed.cli.js --reset",
-    "llm:smoke": "nest build && node dist/llm/llm-smoke.cli.js"
+    "llm:smoke": "nest build && node dist/llm/llm-smoke.cli.js",
+    "eval": "nest build && node dist/evals/screening-eval.cli.js"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

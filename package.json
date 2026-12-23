@@ -11,6 +11,7 @@
     "seed": "docker compose exec api node dist/database/seed/seed.cli.js",
     "seed:reset": "docker compose exec api node dist/database/seed/seed.cli.js --reset",
     "llm:smoke": "docker compose exec api node dist/llm/llm-smoke.cli.js",
+    "eval": "docker compose exec api node dist/evals/screening-eval.cli.js",
     "docker:prod": "docker build --target prod -t hiring-helper-api:prod backend",
     "test": "npm test --prefix backend",
     "build": "npm run build --prefix backend && npm run build --prefix frontend"

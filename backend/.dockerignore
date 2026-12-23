@@ -9,6 +9,9 @@ coverage
 .env.*
 !.env.example
 
+# Eval results (bind-mounted in dev, never part of an image)
+evals
+
 # Editor / agent tooling, not needed in the image
 .claude
 .agents

@@ -11,4 +11,13 @@ coverage/
 # Local data written by the backend
 backend/data/
 
+# Eval output: transcripts and generated reports are bulky and rebuilt on demand.
+# results.jsonl, errors.jsonl, summary.md and _state.json are small: commit them if you want a baseline on record.
+backend/evals/**/traces/
+backend/evals/**/report.html
+backend/evals/**/state.json
+backend/evals/**/trajectory/
+# Mock runs (npm run eval -- --mock) measure keyword rules, not Claude: never a baseline.
+backend/evals/screening-mock/
+
 .DS_Store
