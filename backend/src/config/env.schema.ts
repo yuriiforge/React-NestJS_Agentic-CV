@@ -18,6 +18,26 @@ export const envSchema = z.object({
   DB_RUN_MIGRATIONS: z.stringbool().default(true),
   /** Log every SQL query (noisy; useful when debugging). */
   DB_LOGGING: z.stringbool().default(false),
+
+  // ---- Claude (Anthropic API) ----
+  /**
+   * Optional: without it the SDK falls back to other credentials, such as an
+   * `ant auth login` profile on this machine. Inside Docker, set it in backend/.env.
+   */
+  // An empty value (`ANTHROPIC_API_KEY=` from .env.example) means "not set".
+  ANTHROPIC_API_KEY: z
+    .string()
+    .trim()
+    .optional()
+    .transform((key) => key || undefined),
+  ANTHROPIC_MODEL: z.string().trim().min(1).default('claude-opus-5-5'),
+  /** How hard the model thinks: more effort = better on hard cases, more tokens. */
+  ANTHROPIC_EFFORT: z.enum(['low', 'medium', 'high', 'xhigh', 'max']).default('medium'),
+  /** Server-side fallback: if the model declines a request, the API retries it on a fallback model. */
+  ANTHROPIC_FALLBACKS: z.stringbool().default(true),
+  ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().min(1000).max(600_000).default(120_000),
+  /** The SDK retries 429/5xx/connection errors with backoff. */
+  ANTHROPIC_MAX_RETRIES: z.coerce.number().int().min(0).max(10).default(2),
 });
 
 export type Env = z.infer<typeof envSchema>;

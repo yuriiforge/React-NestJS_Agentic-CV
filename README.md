@@ -35,6 +35,16 @@ Open http://localhost:5173. The page should say "Connected to hiring-helper-api"
 
 The credentials are for local development only. To override them, set `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in a root `.env` file. Backend settings go in `backend/.env` (see `backend/.env.example`). Compose passes that file to the API container at runtime, and it is never copied into an image.
 
+## Claude (Anthropic API)
+
+The screening features call Claude through `LlmService` (`backend/src/llm/`). The app and every test run without credentials; you only need them for real AI calls.
+
+1. Get credentials. The easiest way on your own machine is `ant auth login` (a browser sign-in to a Claude Console account, no key to copy). The alternative is an API key from the Console. **Inside Docker you need the key**, because the container can't see the host's sign-in.
+2. Put the key in `backend/.env` as `ANTHROPIC_API_KEY=...` (copy `backend/.env.example` first). The file is git-ignored and never copied into an image.
+3. Check it: `npm run llm:smoke` (inside the running API container), or `npm run llm:smoke --prefix backend` (on the host). This sends one tiny request (a fraction of a cent) and prints the model, tokens, cost and latency.
+
+Settings in `backend/.env`: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_EFFORT` (`low` to `max`, default `medium`), `ANTHROPIC_FALLBACKS` (server-side fallback when the model declines a request, default on), `ANTHROPIC_TIMEOUT_MS`, `ANTHROPIC_MAX_RETRIES`.
+
 ## API
 
 | Method | Path | Notes |
@@ -89,7 +99,7 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **B6 Seed data**: `npm run seed` loads 2 to 3 positions and about 10 sample applications, so later milestones have data to work with
 
 ### Phase 2: AI screening (backend)
-- [ ] **B7 Claude client**: an `LlmModule` wrapping the Anthropic SDK (model, effort and API key from config), a smoke-test script, and a mock for tests
+- [x] **B7 Claude client**: an `LlmModule` wrapping the Anthropic SDK (model, effort and API key from config), a smoke-test script, and a mock for tests
 - [ ] **B8 Evaluator v1 (baseline)**: one structured-output call that returns a verdict (`strong_fit`, `possible_fit` or `not_fit`), a score, an assessment of each requirement with evidence, concerns and interview questions. `POST /api/applications/:id/evaluate`; the result is stored.
 - [ ] **B9 Evaluator v2 (agent)**: a hand-written tool-use loop with `search_cv`, `calculate_experience` and `submit_evaluation`, a step limit and a cost budget. Each step is saved as a trace.
 - [ ] **B10 Batch screening**: `POST /api/positions/:id/screen` runs the evaluator in a loop over pending applications (limited concurrency, a status for each application). `GET` returns candidates ranked by score.

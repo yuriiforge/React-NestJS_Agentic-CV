@@ -12,7 +12,24 @@ describe('envSchema', () => {
       DATABASE_URL,
       DB_RUN_MIGRATIONS: true,
       DB_LOGGING: false,
+      ANTHROPIC_MODEL: 'claude-opus-5-5',
+      ANTHROPIC_EFFORT: 'medium',
+      ANTHROPIC_FALLBACKS: true,
+      ANTHROPIC_TIMEOUT_MS: 120_000,
+      ANTHROPIC_MAX_RETRIES: 2,
     });
+  });
+
+  it('treats ANTHROPIC_API_KEY as optional; empty means not set', () => {
+    expect(envSchema.parse({ DATABASE_URL }).ANTHROPIC_API_KEY).toBeUndefined();
+    expect(envSchema.parse({ DATABASE_URL, ANTHROPIC_API_KEY: '  ' }).ANTHROPIC_API_KEY).toBeUndefined();
+    expect(envSchema.parse({ DATABASE_URL, ANTHROPIC_API_KEY: ' sk-ant-x ' }).ANTHROPIC_API_KEY).toBe(
+      'sk-ant-x',
+    );
+  });
+
+  it('rejects an unknown ANTHROPIC_EFFORT', () => {
+    expect(envSchema.safeParse({ DATABASE_URL, ANTHROPIC_EFFORT: 'extreme' }).success).toBe(false);
   });
 
   it('coerces PORT from a string', () => {
