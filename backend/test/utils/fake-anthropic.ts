@@ -21,19 +21,29 @@ export interface FakeAnthropic {
   requests: CreateParams[];
   /** Scripts more responses (for a fake shared by several tests, e.g. in e2e). */
   enqueue(...responses: Array<BetaMessage | Error>): void;
-  /** Drops the remaining responses and the recorded requests. */
+  /**
+   * Answers requests by their content once the queue is empty, for calls
+   * whose order isn't fixed (concurrent evaluations).
+   */
+  respondWith(handler: FakeHandler | null): void;
+  /** Drops the remaining responses, the handler and the recorded requests. */
   reset(): void;
 }
+
+export type FakeHandler = (
+  params: CreateParams,
+) => BetaMessage | Error | Promise<BetaMessage | Error>;
 
 export function createFakeAnthropic(
   responses: Array<BetaMessage | Error> = [],
 ): FakeAnthropic {
   const queue = [...responses];
   const requests: CreateParams[] = [];
+  let handler: FakeHandler | null = null;
 
   const create = async (params: CreateParams): Promise<BetaMessage> => {
     requests.push(structuredClone(params));
-    const next = queue.shift();
+    const next = queue.shift() ?? (handler ? await handler(params) : undefined);
     if (!next)
       throw new Error(
         `Fake Anthropic: no scripted response left for request #${requests.length}`,
@@ -48,9 +58,13 @@ export function createFakeAnthropic(
     client,
     requests,
     enqueue: (...more) => queue.push(...more),
+    respondWith: (next) => {
+      handler = next;
+    },
     reset: () => {
       queue.length = 0;
       requests.length = 0;
+      handler = null;
     },
   };
 }

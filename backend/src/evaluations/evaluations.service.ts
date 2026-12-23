@@ -71,6 +71,27 @@ export class EvaluationsService {
     });
   }
 
+  /** For each application of the position: its newest evaluation by this evaluator, if any. */
+  async latestForPosition(
+    positionId: string,
+    evaluator: EvaluatorVersion,
+  ): Promise<Map<string, Evaluation>> {
+    const latest = await this.evaluations
+      .createQueryBuilder('e')
+      .where(
+        `e.id IN (
+          SELECT DISTINCT ON (ev.application_id) ev.id
+          FROM evaluations ev
+          JOIN applications ap ON ap.id = ev.application_id
+          WHERE ap.position_id = :positionId AND ev.evaluator = :evaluator
+          ORDER BY ev.application_id, ev.created_at DESC, ev.id
+        )`,
+        { positionId, evaluator },
+      )
+      .getMany();
+    return new Map(latest.map((e) => [e.applicationId, e]));
+  }
+
   async findOne(id: string): Promise<Evaluation> {
     const evaluation = await this.evaluations.findOneBy({ id });
     if (!evaluation) throw new NotFoundException(`Evaluation ${id} not found`);

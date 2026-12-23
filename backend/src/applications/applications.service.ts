@@ -68,6 +68,14 @@ export class ApplicationsService {
     return { items, total };
   }
 
+  /** Every application of a position, oldest first (for batch work, not for pages). */
+  async allForPosition(positionId: string): Promise<Application[]> {
+    return this.applications.find({
+      where: { positionId },
+      order: { submittedAt: 'ASC', id: 'ASC' },
+    });
+  }
+
   async findOne(id: string): Promise<Application> {
     const application = await this.applications.findOneBy({ id });
     if (!application)

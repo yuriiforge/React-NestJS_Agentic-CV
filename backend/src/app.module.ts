@@ -6,6 +6,7 @@ import { EvaluationsModule } from './evaluations/evaluations.module.js';
 import { HealthController } from './health/health.controller.js';
 import { LlmModule } from './llm/llm.module.js';
 import { PositionsModule } from './positions/positions.module.js';
+import { ScreeningModule } from './screening/screening.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { PositionsModule } from './positions/positions.module.js';
     PositionsModule,
     ApplicationsModule,
     EvaluationsModule,
+    ScreeningModule,
   ],
   controllers: [HealthController],
   providers: [],

@@ -51,6 +51,12 @@ export const envSchema = z.object({
   AGENT_MAX_STEPS: z.coerce.number().int().min(1).max(50).default(10),
   /** Most estimated USD one agent evaluation may spend; it stops once the total goes over. */
   AGENT_MAX_COST_USD: z.coerce.number().positive().max(100).default(1),
+
+  // ---- Batch screening ----
+  /** Evaluations of one screening run in flight at once. Keep it low to stay under rate limits. */
+  SCREENING_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(3),
+  /** Default budget of one screening run in estimated USD; no new evaluation starts once it is spent. */
+  SCREENING_MAX_COST_USD: z.coerce.number().positive().max(1000).default(10),
 });
 
 export type Env = z.infer<typeof envSchema>;

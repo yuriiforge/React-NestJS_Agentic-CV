@@ -3,6 +3,7 @@ import { CreatePositions1797949111427 } from './1797949111427-CreatePositions.js
 import { CreateApplications1797949567512 } from './1797949567512-CreateApplications.js';
 import { CreateEvaluations1798015780917 } from './1798015780917-CreateEvaluations.js';
 import { AddEvaluationTrace1798017109337 } from './1798017109337-AddEvaluationTrace.js';
+import { CreateScreeningRuns1798018675506 } from './1798018675506-CreateScreeningRuns.js';
 
 /**
  * Every migration, in order. Both the Nest app and the TypeORM CLI read this list.
@@ -18,4 +19,5 @@ export const migrations: Array<new () => MigrationInterface> = [
   CreateApplications1797949567512,
   CreateEvaluations1798015780917,
   AddEvaluationTrace1798017109337,
+  CreateScreeningRuns1798018675506,
 ];

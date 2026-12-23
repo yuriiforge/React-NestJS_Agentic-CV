@@ -19,6 +19,8 @@ describe('envSchema', () => {
       ANTHROPIC_MAX_RETRIES: 2,
       AGENT_MAX_STEPS: 10,
       AGENT_MAX_COST_USD: 1,
+      SCREENING_CONCURRENCY: 3,
+      SCREENING_MAX_COST_USD: 10,
     });
   });
 
