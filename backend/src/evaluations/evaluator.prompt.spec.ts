@@ -4,7 +4,11 @@ import {
 } from '../../test/fixtures.js';
 import type { Application } from '../applications/application.entity.js';
 import type { Position } from '../positions/position.entity.js';
-import { buildEvaluationInput } from './evaluator.prompt.js';
+import {
+  buildEvaluationInput,
+  REDACTED,
+  redactContactDetails,
+} from './evaluator.prompt.js';
 
 const position = {
   id: 'p1',
@@ -59,5 +63,41 @@ describe('buildEvaluationInput', () => {
     expect(input).not.toContain('<instructions>');
     // Still the same text once the JSON is parsed.
     expect(block(input, 'application')).toMatchObject({ coverLetter });
+  });
+});
+
+describe('redactContactDetails', () => {
+  const person = application({
+    fullName: 'Max Lee-Park Andersen',
+    email: 'max.andersen@example.com',
+    phone: '+380 50 111 2233',
+    location: 'Lviv, Ukraine',
+    coverLetter:
+      'Hi, I am Max Andersen (max.andersen@example.com, +380-50-111-22-33), based in Lviv, Ukraine. ' +
+      'I tuned queries to the maximum. Regards, Max',
+    links: ['https://github.com/maxandersen', 'https://example.com/blog'],
+  });
+  const out = redactContactDetails(person);
+
+  it('takes the name, email, phone and location out of the text', () => {
+    expect(out.coverLetter).toBe(
+      `Hi, I am ${REDACTED} ${REDACTED} (${REDACTED}, ${REDACTED}), based in ${REDACTED}. ` +
+        `I tuned queries to the maximum. Regards, ${REDACTED}`,
+    );
+  });
+
+  it('replaces name parts inside links, and leaves other links alone', () => {
+    expect(out.links).toEqual([
+      `https://github.com/${REDACTED}${REDACTED}`,
+      'https://example.com/blog',
+    ]);
+  });
+
+  it('keeps everything else, and the stored application unchanged', () => {
+    expect(out.skills).toEqual(person.skills);
+    expect(out.experience.map((e) => e.company)).toEqual(
+      person.experience.map((e) => e.company),
+    );
+    expect(person.coverLetter).toContain('Max Andersen');
   });
 });

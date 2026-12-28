@@ -6,6 +6,7 @@ import { evaluationOutputFormat } from './evaluation-output.schema.js';
 import {
   buildEvaluationInput,
   EVALUATOR_SYSTEM_PROMPT,
+  redactContactDetails,
 } from './evaluator.prompt.js';
 import {
   checkEvaluation,
@@ -33,13 +34,14 @@ export class SingleCallEvaluator implements Evaluator {
     application: Application,
     now = new Date(),
   ): Promise<EvaluationDraft> {
+    const cv = redactContactDetails(application);
     const result = await this.llm.createMessage({
       max_tokens: MAX_TOKENS,
       system: EVALUATOR_SYSTEM_PROMPT,
       messages: [
         {
           role: 'user',
-          content: buildEvaluationInput(position, application, now),
+          content: buildEvaluationInput(position, cv, now),
         },
       ],
       output_config: { format: evaluationOutputFormat },

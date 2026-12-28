@@ -15,7 +15,9 @@ npm run dev             # terminal 1: Postgres + API in Docker, hot reload on ed
 npm run dev:frontend    # terminal 2: React dev server
 ```
 
-Open http://localhost:5173. The page should say "Connected to hiring-helper-api".
+Open http://localhost:5173 and run `npm run seed` once for sample positions and candidates.
+
+The UI, for a recruiter: **Positions** (list and "New position"); a position's dashboard ("Screen all candidates" with live progress, the ranked candidates with their AI verdict and your decision, and a link to its public application form); a candidate's page (run the AI with either evaluator, read the verdict with evidence for each requirement and the agent's step-by-step trace, then advance or reject with a reason); **Activity** (the audit log); **How it works** (a short tour for a first-time visitor). Without Claude credentials everything works except the AI calls, which show the reason they failed.
 
 | Command | What it does |
 |---|---|
@@ -67,6 +69,9 @@ Screening runs live in the API process (one API instance is assumed). On shutdow
 | `GET` | `/api/positions/:id/screening-runs` | The position's runs, newest first |
 | `GET` | `/api/positions/:id/ranking` | Candidates by their latest score, `?evaluator=single-call-v1\|agent-v1`. Not yet evaluated come last, with `rank: null`. |
 | `GET` | `/api/evaluations/:id` | One evaluation with the agent's trace: each turn's tool calls, inputs, outputs, tokens, cost and latency |
+| `POST` | `/api/applications/:id/decisions` | A recruiter's decision. Body: `decision` (`advance` or `reject`), optional `reason`, `decidedBy` (default `recruiter`) and `evaluationId` (the evaluation it's based on, which must belong to this application). The response says whether it follows the AI's verdict (`followsVerdict`). A new decision doesn't erase the old one. |
+| `GET` | `/api/applications/:id/decisions` | The decision history, newest (current) first. The ranking also shows each candidate's current decision. |
+| `GET` | `/api/audit-events` | The audit log, newest first, `?positionId`, `?applicationId`, `?action`, `?limit&offset`. It records positions created, applications submitted, evaluations stored or failed, screening runs started and finished, and decisions: who (`recruiter`, `candidate` or `system`), when, and the details (verdict, score, cost, reason), never contact details. |
 
 Validation errors are 400 responses whose `message` lists every problem, each prefixed with the field name: `"title: Too small: ..."`.
 
@@ -76,6 +81,8 @@ Validation errors are 400 responses whose `message` lists every problem, each pr
 npm test                              # backend unit tests (no database needed)
 npm run db:test                       # start the disposable test database (port 5433)
 npm run test:e2e --prefix backend     # boots the real app against it
+npm test --prefix frontend            # frontend: pages rendered in jsdom against a stubbed API
+npm run lint --prefix frontend        # oxlint
 ```
 
 ## Screening eval
@@ -138,14 +145,14 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **B9 Evaluator v2 (agent)**: a hand-written tool-use loop with `search_cv`, `calculate_experience` and `submit_evaluation`, a step limit and a cost budget (`AGENT_MAX_STEPS`, `AGENT_MAX_COST_USD`). Each step is saved as a trace. Run it with `{ "evaluator": "agent-v1" }`.
 - [x] **B10 Batch screening**: `POST /api/positions/:id/screen` runs the evaluator in a loop over pending applications (limited concurrency, a status for each application, a cost budget, one run per position at a time). `GET /api/positions/:id/ranking` returns candidates ranked by score.
 - [x] **B11 Eval harness**: labeled sample candidates, `npm run eval`, and a report of accuracy, cost and latency, comparing v1 and v2
-- [ ] **B12 Guardrails**: a test that no evaluator sends contact details to the model, a human decision endpoint (advance or reject), and an audit log
+- [x] **B12 Guardrails**: a test that no evaluator sends contact details to the model (they're now also removed from the CV text: a signed cover letter, a profile link), a human decision endpoint (advance or reject), and an audit log
 
 ### Phase 3: Frontend
-- [ ] **F1 Positions**: list, create form, detail page
-- [ ] **F2 Application form**: the public "apply to this position" form
-- [ ] **F3 Screening dashboard**: a "Screen all" button, a live status for each application, a ranked table
-- [ ] **F4 Evaluation detail**: the verdict, evidence for each requirement, and the agent's trace as a timeline (tools, tokens, cost)
-- [ ] **F5 Human decision**: advance and reject buttons, decision history
+- [x] **F1 Positions**: list, create form, detail page
+- [x] **F2 Application form**: the public "apply to this position" form
+- [x] **F3 Screening dashboard**: a "Screen all" button, a live status for each application, a ranked table
+- [x] **F4 Evaluation detail**: the verdict, evidence for each requirement, and the agent's trace as a timeline (tools, tokens, cost)
+- [x] **F5 Human decision**: advance and reject buttons, decision history
 
 ### Later (optional)
 - Frontend in Docker, a BullMQ queue (with Redis) for screening jobs, PDF CV upload with extraction, authentication, CI that builds the image and runs the tests

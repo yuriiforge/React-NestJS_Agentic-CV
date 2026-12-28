@@ -24,7 +24,7 @@ This document explains what the AI is responsible for, what it sees, how the two
 
 | The AI is responsible for | The AI is not responsible for |
 |---|---|
-| Assessing every requirement of the position as `met`, `partially_met`, `not_met` or `unclear`, with the evidence from the CV | Deciding who is hired, advanced or rejected: a recruiter does that (the decision endpoint is planned in B12) |
+| Assessing every requirement of the position as `met`, `partially_met`, `not_met` or `unclear`, with the evidence from the CV | Deciding who is hired, advanced or rejected: a recruiter does that, through the decision endpoint |
 | Checking experience against the position's minimum, worked out from the job dates rather than taken from the stated years | Ranking candidates: the code sorts the stored scores |
 | A verdict (`strong_fit`, `possible_fit`, `not_fit`) and a score from 0 to 100, following a fixed rubric | Contacting candidates or changing any data: it only returns text |
 | Concerns a recruiter should know about, including an application that tries to instruct the screener | Seeing who the candidate is: name, email, phone and location are never sent |
@@ -82,7 +82,7 @@ Current month: 2026-12
 
 Two details matter here:
 
-- **No contact details.** `cvForModel` copies only the professional fields. The name, email, phone and location stay in the database. The model can't be swayed by them, and they aren't sent to an outside service.
+- **No contact details.** `cvForModel` copies only the professional fields, and the name, email, phone and location stay in the database. Candidates also write them into the CV itself: a cover letter signed with their name, a link such as `github.com/olena-k`. So every evaluator first runs `redactContactDetails`, which replaces them with `[redacted]` everywhere in the CV text (whole words in prose, anywhere inside links, the phone number in any format). The agent's tools only ever see that copy. The model can't be swayed by contact details, and they aren't sent to an outside service. A test checks this for every seed candidate and both evaluators.
 - **The candidate can't break out of the tags.** Every `<` inside the JSON is escaped as `\u003c`, which is still valid JSON. Text in a cover letter therefore can't close `</application>` and pose as our instructions.
 
 Because the system prompt never changes and comes first, it is cached: repeated calls re-read it from cache at a fraction of the price.
@@ -218,8 +218,9 @@ A failed evaluation is never stored as if it were an evaluation. The API returns
 
 - **Prompt injection.** The CV is fenced in tags that the candidate can't close, the rubric says the application is data, tool results count as application text too, and an attempt is reported as a concern. The eval includes a candidate whose cover letter tries exactly this (`backend-alex-rivera`).
 - **Keyword stuffing.** A skill that is only listed, with no job behind it, is at most `partially_met`. The eval includes a candidate built to test this (`backend-kevin-doyle`).
-- **Personal data and bias.** Contact details are never sent, and the rubric forbids judging personal characteristics. B12 adds a test that no evaluator ever sends contact details.
-- **A person decides.** The output is advice with evidence attached. B12 adds the human decision endpoint and an audit log.
+- **Personal data and bias.** Contact details are never sent, not even from inside the CV text, and the rubric forbids judging personal characteristics. A test runs both evaluators on every seed candidate and fails if any part of a name, email, phone or location appears in a request to the model.
+- **A person decides.** The output is advice with evidence attached. A recruiter records the decision (`POST /api/applications/:id/decisions`), optionally linked to the evaluation it was based on. The response then says whether it followed the AI or overrode it, which makes the overrides easy to review.
+- **Audit log.** `GET /api/audit-events` shows who did what and when: applications submitted, evaluations (with verdict, score and cost) or their failures, screening runs, decisions. Batch work is recorded as `system`. The log holds no contact details, and a decision and its event are saved in one transaction.
 - **Spending.** There is a cost limit for each agent evaluation and a budget for each screening run, and the eval prints the cost of every attempt.
 
 ## Cost and settings
@@ -293,5 +294,6 @@ Treat the eval as the gate for every change: change one thing (the prompt, a too
 - **Few cases.** 11 labeled candidates give wide intervals. More cases, especially borderline ones, would make the comparison sharper.
 - **The labels were written by the developer** and haven't been checked by a recruiter. The eval measures agreement with them, nothing more.
 - **CVs come from a fixed form.** There is no PDF upload yet; that is on the optional list.
+- **Redaction can remove a real word.** A name that is also a skill or a word in a job description (a candidate called "Java") is redacted there too. That's rare, and it's the safe direction to err in.
 - **Keyword search.** `search_cv` matches words, not meaning. Synonyms rely on the model trying another name, which the prompt tells it to do.
 - **One API instance.** Screening runs live in the API process. A queue (BullMQ) is on the optional list.

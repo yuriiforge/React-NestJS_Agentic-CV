@@ -20,6 +20,7 @@ import {
   type EvaluationDraft,
   type Evaluator,
 } from '../evaluator.js';
+import { redactContactDetails } from '../evaluator.prompt.js';
 import {
   AGENT_SYSTEM_PROMPT,
   buildAgentInput,
@@ -110,9 +111,11 @@ export class AgentEvaluator implements Evaluator {
 
   async evaluate(
     position: Position,
-    application: Application,
+    submitted: Application,
     now = new Date(),
   ): Promise<EvaluationDraft> {
+    // The prompt and every tool work on this copy, never on the contact details.
+    const application = redactContactDetails(submitted);
     const maxSteps = this.config.get('AGENT_MAX_STEPS', { infer: true });
     const maxCostUsd = this.config.get('AGENT_MAX_COST_USD', { infer: true });
 

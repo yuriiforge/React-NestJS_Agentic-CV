@@ -12,7 +12,13 @@ import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, QueryFailedError, Repository } from 'typeorm';
 import { ApplicationsService } from '../applications/applications.service.js';
+import {
+  AuditService,
+  DEFAULT_ACTOR,
+  SYSTEM_ACTOR,
+} from '../audit/audit.service.js';
 import type { AppConfigService } from '../config/env.schema.js';
+import { DecisionsService } from '../decisions/decisions.service.js';
 import { EvaluationsService } from '../evaluations/evaluations.service.js';
 import type { EvaluatorVersion } from '../evaluations/evaluations.schemas.js';
 import { PositionsService } from '../positions/positions.service.js';
@@ -60,6 +66,8 @@ export class ScreeningService implements BeforeApplicationShutdown {
     private readonly applications: ApplicationsService,
     private readonly evaluations: EvaluationsService,
     @Inject(ConfigService) private readonly config: AppConfigService,
+    private readonly audit: AuditService,
+    private readonly decisions: DecisionsService,
   ) {}
 
   /** Creates a run for the position's pending applications and starts it in the background. */
@@ -116,6 +124,18 @@ export class ScreeningService implements BeforeApplicationShutdown {
       throw error;
     }
 
+    await this.audit.record({
+      action: 'screening.started',
+      actor: DEFAULT_ACTOR,
+      positionId,
+      subjectId: run.id,
+      details: {
+        evaluator: input.evaluator,
+        rescreen: input.rescreen,
+        applications: todo.length,
+        maxCostUsd: run.maxCostUsd,
+      },
+    });
     // The answer shows the run as created; read it before the work can change it.
     const created = await this.findOne(run.id);
     if (run.status === 'running') this.launch(run);
@@ -149,11 +169,12 @@ export class ScreeningService implements BeforeApplicationShutdown {
     evaluator: EvaluatorVersion,
   ): Promise<RankingEntry[]> {
     await this.positions.findOne(positionId);
-    const [applications, latest] = await Promise.all([
+    const [applications, latest, decisions] = await Promise.all([
       this.applications.allForPosition(positionId),
       this.evaluations.latestForPosition(positionId, evaluator),
+      this.decisions.latestForPosition(positionId),
     ]);
-    return rankApplications(applications, latest);
+    return rankApplications(applications, latest, decisions);
   }
 
   /** Resolves when this process has finished working on the run (for tests and shutdown). */
@@ -244,6 +265,7 @@ export class ScreeningService implements BeforeApplicationShutdown {
           const evaluation = await this.evaluations.evaluate(
             item.applicationId,
             run.evaluator as EvaluatorVersion,
+            { actor: SYSTEM_ACTOR, screeningRunId: run.id },
           );
           // An unknown price counts as 0: the budget only covers models with known prices.
           spentUsd += evaluation.costUsd ?? 0;
@@ -274,7 +296,7 @@ export class ScreeningService implements BeforeApplicationShutdown {
       status: 'completed',
       reason: '',
     };
-    await this.finish(run.id, outcome.status, outcome.reason);
+    await this.finish(run.id, outcome.status, outcome.reason, spentUsd);
     this.logger.log(
       `Screening run ${run.id} ${outcome.status}, about $${Math.round(spentUsd * 1e4) / 1e4} spent`,
     );
@@ -285,6 +307,7 @@ export class ScreeningService implements BeforeApplicationShutdown {
     runId: string,
     status: RunStatus,
     reason: string,
+    spentUsd: number | null = null,
   ): Promise<void> {
     const now = new Date();
     await this.items.update(
@@ -292,5 +315,20 @@ export class ScreeningService implements BeforeApplicationShutdown {
       { status: 'skipped', error: reason || 'Not evaluated', finishedAt: now },
     );
     await this.runs.update(runId, { status, finishedAt: now });
+    const run = await this.runs.findOne({
+      where: { id: runId },
+      select: { id: true, positionId: true },
+    });
+    await this.audit.record({
+      action: 'screening.finished',
+      actor: SYSTEM_ACTOR,
+      positionId: run?.positionId ?? null,
+      subjectId: runId,
+      details: {
+        status,
+        reason,
+        spentUsd: spentUsd === null ? null : Math.round(spentUsd * 1e6) / 1e6,
+      },
+    });
   }
 }

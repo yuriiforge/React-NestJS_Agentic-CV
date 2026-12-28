@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApplicationsModule } from '../applications/applications.module.js';
+import { DecisionsModule } from '../decisions/decisions.module.js';
 import { EvaluationsModule } from '../evaluations/evaluations.module.js';
 import { PositionsModule } from '../positions/positions.module.js';
 import { ScreeningItem } from './screening-item.entity.js';
@@ -14,6 +15,7 @@ import { ScreeningService } from './screening.service.js';
     PositionsModule,
     ApplicationsModule,
     EvaluationsModule,
+    DecisionsModule,
   ],
   controllers: [ScreeningController],
   providers: [ScreeningService],

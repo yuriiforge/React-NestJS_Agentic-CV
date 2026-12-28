@@ -1,4 +1,4 @@
-import type { Application } from '../applications/application.entity.js';
+import { Application } from '../applications/application.entity.js';
 import type { Position } from '../positions/position.entity.js';
 
 /**
@@ -31,6 +31,85 @@ Also return
 - concerns: gaps or risks a recruiter should know about, one sentence each. Empty if there are none.
 - interviewQuestions: three to five questions that would settle the open points for this candidate.
 - summary: two or three sentences for the recruiter.`;
+
+export const REDACTED = '[redacted]';
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * The application with the candidate's contact details taken out of the CV
+ * text too: a cover letter signed with the name, an email in a description,
+ * a profile link such as github.com/olena-k. Every evaluator calls this first,
+ * so neither the prompt nor the agent's tools ever see them.
+ *
+ * Name parts of 3+ letters are replaced as whole words in prose (so "Max"
+ * doesn't break "maximum") and anywhere inside links.
+ */
+export function redactContactDetails(application: Application): Application {
+  const local = application.email.split('@')[0]!;
+  const phoneDigits = application.phone?.replace(/\D/g, '') ?? '';
+  const exact = [
+    application.email,
+    application.fullName,
+    application.phone,
+    application.location,
+  ].filter((v): v is string => !!v && v.trim().length > 0);
+  const words = [
+    ...application.fullName.split(/\s+/),
+    ...(local.length >= 3 ? [local] : []),
+  ].filter((p) => p.length >= 3);
+  // Longest first, so "Olena Kovalenko" goes before "Olena".
+  const byLength = (a: string, b: string) => b.length - a.length;
+
+  const exactRe = exact
+    .sort(byLength)
+    .map((v) => new RegExp(escapeRegExp(v), 'giu'));
+  const wordRe = words
+    .sort(byLength)
+    .map(
+      (w) =>
+        new RegExp(
+          `(?<![\\p{L}\\p{N}])${escapeRegExp(w)}(?![\\p{L}\\p{N}])`,
+          'giu',
+        ),
+    );
+  const inLinkRe = words.map((w) => new RegExp(escapeRegExp(w), 'giu'));
+  const phoneRe =
+    phoneDigits.length >= 6
+      ? // The same number written with other spaces or dashes.
+        new RegExp(`\\+?${phoneDigits.split('').join('[\\s().-]*')}`, 'g')
+      : null;
+
+  const prose = (text: string) => {
+    let out = text;
+    for (const re of [...exactRe, ...(phoneRe ? [phoneRe] : []), ...wordRe])
+      out = out.replace(re, REDACTED);
+    return out;
+  };
+  const link = (url: string) => {
+    let out = prose(url);
+    for (const re of inLinkRe) out = out.replace(re, REDACTED);
+    return out;
+  };
+
+  // A copy of the same class: the stored application is left as it is.
+  return Object.assign(new Application(), application, {
+    skills: application.skills.map(prose),
+    experience: application.experience.map((job) => ({
+      ...job,
+      title: prose(job.title),
+      company: prose(job.company),
+      description: prose(job.description),
+    })),
+    education: application.education.map((e) => ({
+      ...e,
+      degree: prose(e.degree),
+      institution: prose(e.institution),
+    })),
+    coverLetter: prose(application.coverLetter),
+    links: application.links.map(link),
+  });
+}
 
 /** The candidate's CV as the model sees it: no contact details. */
 export function cvForModel(application: Application) {

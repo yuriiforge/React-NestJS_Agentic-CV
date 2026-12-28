@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
+import { AuditService } from '../audit/audit.service.js';
 import { PositionsService } from '../positions/positions.service.js';
 import { Application } from './application.entity.js';
 import type {
@@ -21,6 +22,7 @@ export class ApplicationsService {
     @InjectRepository(Application)
     private readonly applications: Repository<Application>,
     private readonly positions: PositionsService,
+    private readonly audit: AuditService,
   ) {}
 
   async create(
@@ -38,7 +40,15 @@ export class ApplicationsService {
       const result = await this.applications.insert(
         this.applications.create({ ...input, positionId }),
       );
-      return this.findOne((result.identifiers[0] as { id: string }).id);
+      const id = (result.identifiers[0] as { id: string }).id;
+      // Not the name or email: the log holds who did what, not the CV.
+      await this.audit.record({
+        action: 'application.submitted',
+        actor: 'candidate',
+        positionId,
+        applicationId: id,
+      });
+      return this.findOne(id);
     } catch (error) {
       // The unique (position_id, email) index is the real duplicate check: it also
       // holds when two submissions race, unlike a "SELECT first, then INSERT".

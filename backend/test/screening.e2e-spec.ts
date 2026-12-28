@@ -19,7 +19,7 @@ import { createTestApp, resetDatabase } from './utils/test-app.js';
 
 const UNKNOWN_ID = '00000000-0000-4000-8000-000000000000';
 
-/** Each test candidate has one marker skill, so the fake can tell requests apart. */
+/** Each test candidate has one marker skill (SkillAlphaX...), so the fake can tell requests apart. */
 const SCORES: Record<string, number> = {
   Alpha: 60,
   Beta: 90,
@@ -78,7 +78,8 @@ describe('Screening (e2e)', () => {
           ...candidateApplication,
           fullName: `Candidate ${marker}`,
           email: `${marker.toLowerCase()}@example.com`,
-          skills: [...candidateApplication.skills, marker],
+          // Not the bare marker: it is part of the name, and names are redacted before Claude sees the CV.
+          skills: [...candidateApplication.skills, `Skill${marker}X`],
         })
         .expect(201);
       applicationIds[marker] = res.body.id;

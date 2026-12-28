@@ -32,7 +32,7 @@ export async function seedDatabase(
 
   if (options.reset) {
     await dataSource.query(
-      'TRUNCATE applications, positions RESTART IDENTITY CASCADE',
+      'TRUNCATE applications, positions, audit_events RESTART IDENTITY CASCADE',
     );
   } else {
     const [{ count }] = await dataSource.query<{ count: string }[]>(

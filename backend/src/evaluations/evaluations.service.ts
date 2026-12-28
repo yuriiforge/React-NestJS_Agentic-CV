@@ -10,6 +10,7 @@ import {
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApplicationsService } from '../applications/applications.service.js';
+import { AuditService, DEFAULT_ACTOR } from '../audit/audit.service.js';
 import { PositionsService } from '../positions/positions.service.js';
 import { AgentEvaluator } from './agent/agent.evaluator.js';
 import { Evaluation } from './evaluation.entity.js';
@@ -19,6 +20,13 @@ import {
 } from './evaluations.schemas.js';
 import { EvaluationFailedError, type Evaluator } from './evaluator.js';
 import { SingleCallEvaluator } from './single-call.evaluator.js';
+
+/** Who asked for an evaluation, for the audit log. */
+export interface EvaluationContext {
+  actor?: string;
+  /** Set when the evaluation is part of a batch run. */
+  screeningRunId?: string;
+}
 
 @Injectable()
 export class EvaluationsService {
@@ -32,6 +40,7 @@ export class EvaluationsService {
     private readonly positions: PositionsService,
     singleCall: SingleCallEvaluator,
     agent: AgentEvaluator,
+    private readonly audit: AuditService,
   ) {
     this.evaluators = { 'single-call-v1': singleCall, 'agent-v1': agent };
   }
@@ -40,15 +49,33 @@ export class EvaluationsService {
   async evaluate(
     applicationId: string,
     version: EvaluatorVersion = DEFAULT_EVALUATOR,
+    context: EvaluationContext = {},
   ): Promise<Evaluation> {
     const application = await this.applications.findOne(applicationId); // 404 if missing
     const position = await this.positions.findOne(application.positionId);
+    const audit = {
+      actor: context.actor ?? DEFAULT_ACTOR,
+      positionId: position.id,
+      applicationId,
+    };
 
     let draft;
     try {
       draft = await this.evaluators[version].evaluate(position, application);
     } catch (error) {
-      throw this.toHttpError(error, applicationId);
+      const httpError = this.toHttpError(error, applicationId);
+      await this.audit.record({
+        ...audit,
+        action: 'evaluation.failed',
+        subjectId: context.screeningRunId ?? null,
+        details: {
+          evaluator: version,
+          error:
+            httpError instanceof Error ? httpError.message : String(httpError),
+          screeningRunId: context.screeningRunId ?? null,
+        },
+      });
+      throw httpError;
     }
 
     this.logger.log(
@@ -57,9 +84,23 @@ export class EvaluationsService {
         `${draft.durationMs} ms, $${draft.costUsd ?? '?'}`,
     );
     // A new entity, so save() is a plain INSERT; it returns the generated id and createdAt.
-    return this.evaluations.save(
+    const saved = await this.evaluations.save(
       this.evaluations.create({ ...draft, applicationId }),
     );
+    await this.audit.record({
+      ...audit,
+      action: 'evaluation.created',
+      subjectId: saved.id,
+      details: {
+        evaluator: saved.evaluator,
+        model: saved.model,
+        verdict: saved.verdict,
+        score: saved.score,
+        costUsd: saved.costUsd,
+        screeningRunId: context.screeningRunId ?? null,
+      },
+    });
+    return saved;
   }
 
   /** Every evaluation of one application, newest first. */

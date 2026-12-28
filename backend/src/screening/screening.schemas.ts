@@ -4,6 +4,7 @@ import {
   type ApplicationSummary,
 } from '../applications/applications.schemas.js';
 import type { Application } from '../applications/application.entity.js';
+import type { Decision, DecisionKind } from '../decisions/decision.entity.js';
 import type { Verdict } from '../evaluations/evaluation-output.schema.js';
 import type { Evaluation } from '../evaluations/evaluation.entity.js';
 import {
@@ -108,6 +109,12 @@ export interface RankingEntry {
     summary: string;
     createdAt: string;
   } | null;
+  /** The recruiter's current decision, if there is one. */
+  decision: {
+    decision: DecisionKind;
+    decidedBy: string;
+    createdAt: string;
+  } | null;
 }
 
 export interface RankingResponse {
@@ -123,7 +130,18 @@ export interface RankingResponse {
 export function rankApplications(
   applications: Application[],
   latest: Map<string, Evaluation>,
+  decisions: Map<string, Decision> = new Map(),
 ): RankingEntry[] {
+  const decisionOf = (a: Application) => {
+    const d = decisions.get(a.id);
+    return d
+      ? {
+          decision: d.decision,
+          decidedBy: d.decidedBy,
+          createdAt: d.createdAt.toISOString(),
+        }
+      : null;
+  };
   const evaluated = applications
     .filter((a) => latest.has(a.id))
     .sort((a, b) => latest.get(b.id)!.score - latest.get(a.id)!.score); // stable: keeps submission order on ties
@@ -142,12 +160,14 @@ export function rankApplications(
           summary: e.summary,
           createdAt: e.createdAt.toISOString(),
         },
+        decision: decisionOf(a),
       };
     }),
     ...notEvaluated.map((a) => ({
       rank: null,
       application: toApplicationSummary(a),
       evaluation: null,
+      decision: decisionOf(a),
     })),
   ];
 }
