@@ -26,11 +26,12 @@ services:
       # (or replace it with your own, 12+ characters) under the service's Environment tab.
       - key: ACCESS_KEY
         generateValue: true
-      # `mock`: free demo, keyword rules instead of Claude. `anthropic`: real Claude
-      # (then also set ANTHROPIC_API_KEY).
+      # auto: real Claude when ANTHROPIC_API_KEY is set, otherwise a free demo
+      # (keyword rules stand in for Claude, and the UI says so).
       - key: LLM_MODE
-        value: mock
-      # Asked for when the Blueprint is created; leave it empty for the mock demo.
+        value: auto
+      # Asked for when the Blueprint is created. Paste your key for real Claude,
+      # or leave it empty for the free demo; you can add or change it later.
       - key: ANTHROPIC_API_KEY
         sync: false
       # Spending limits for a small key (estimated USD).

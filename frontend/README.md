@@ -1,32 +1,25 @@
-# React + TypeScript + Vite
+# Hiring Helper: frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The recruiter UI: React 19, Vite, TypeScript, TanStack Query and React Router. How to run the whole app is in the [main README](../README.md).
 
-Currently, two official plugins are available:
+In development, `npm run dev` serves it at http://localhost:5173 and forwards `/api` to the backend on port 3000. In production the API serves the built files (`npm run build`, then `dist/`), so the browser always talks to one origin.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Layout
 
-## React Compiler
+| Path | What's in it |
+|---|---|
+| `src/api/` | `client.ts` (every request, errors, the access key), `hooks.ts` (queries and mutations), `types.ts` (API responses) |
+| `src/pages/` | One component per route (`main.tsx` lists them) |
+| `src/components/` | Layout, the access-key gate, the evaluation view with the agent trace, the audit timeline, form fields and small UI pieces |
+| `src/format.ts` | Labels and number, date and money formatting |
+| `src/index.css` | All styles, with light and dark themes |
+| `src/test/` | Test setup, a fake API (`fakeApi`) and fixtures |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Commands
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm run dev     # dev server with hot reload
+npm test        # Vitest + Testing Library in jsdom
+npm run lint    # oxlint
+npm run build   # type-check, then build into dist/
 ```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.

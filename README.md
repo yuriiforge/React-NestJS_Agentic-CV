@@ -3,7 +3,8 @@
 A practice project for building AI agents: job positions, candidate applications submitted through a fixed form, and an AI screening agent that assesses each candidate's fit for a position.
 
 - `backend/`: NestJS 12 (ESM, Vitest, Zod validation), served at `http://localhost:3000/api`. Runs in Docker next to Postgres 18.
-- `frontend/`: React with Vite and TypeScript, served at `http://localhost:5173`. It proxies `/api` to the backend.
+- `frontend/`: React 19 with Vite, TypeScript, TanStack Query and React Router, served at `http://localhost:5173` in development. It proxies `/api` to the backend. In production the API serves the built UI itself (see [Deploy](#deploy)).
+- `docs/how-the-ai-works.md`: what the AI screener does and how, in detail.
 
 ## Run
 
@@ -17,11 +18,11 @@ npm run dev:frontend    # terminal 2: React dev server
 
 Open http://localhost:5173 and run `npm run seed` once for sample positions and candidates.
 
-The UI, for a recruiter: **Positions** (list and "New position"); a position's dashboard ("Screen all candidates" with live progress, the ranked candidates with their AI verdict and your decision, and a link to its public application form); a candidate's page (run the AI with either evaluator, read the verdict with evidence for each requirement and the agent's step-by-step trace, then advance or reject with a reason); **Activity** (the audit log); **How it works** (a short tour for a first-time visitor). Without Claude credentials everything works except the AI calls, which show the reason they failed.
+The UI, for a recruiter: **Positions** (list and "New position"); a position's dashboard ("Screen all candidates" with live progress, the ranked candidates with their AI verdict and your decision, and a link to its public application form); a candidate's page (run the AI with either evaluator, read the verdict with evidence for each requirement and the agent's step-by-step trace, then advance or reject with a reason); **Activity** (the audit log); **How it works** (a short tour for a first-time visitor). Without Claude credentials everything works except the AI calls, which show the reason they failed; or set `LLM_MODE=mock` in `backend/.env` for free demo answers (keyword rules stand in for Claude, and a banner says so).
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | `docker compose up --watch`: starts `db` and `api`, syncs `backend/src` into the container, rebuilds the image when `package.json` changes |
+| `npm run dev` | `docker compose up --build --watch`: (re)builds the API image (cached, so quick when nothing changed), starts `db` and `api`, syncs `backend/src` into the container, rebuilds when `package.json` changes. After changing `backend/.env` or pulling new code, restart it. |
 | `npm run dev:down` | Stops all containers. Database data is kept in the `hiring-helper_db-data` volume (`docker compose down -v` deletes it). |
 | `npm run db:test` | Starts a throwaway Postgres for e2e tests on port 5433. Its data lives in memory. |
 | `npm run seed` | Loads sample data into the running API's database: 3 positions and 11 candidates (see `backend/src/database/seed/seed-data.ts`). Skips if positions already exist. |
@@ -47,7 +48,7 @@ The screening features call Claude through `LlmService` (`backend/src/llm/`). Th
 2. Put the key in `backend/.env` as `ANTHROPIC_API_KEY=...` (copy `backend/.env.example` first). The file is git-ignored and never copied into an image.
 3. Check it: `npm run llm:smoke` (inside the running API container), or `npm run llm:smoke --prefix backend` (on the host). This sends one tiny request (a fraction of a cent) and prints the model, tokens, cost and latency.
 
-Settings in `backend/.env`: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_EFFORT` (`low` to `max`, default `medium`), `ANTHROPIC_FALLBACKS` (server-side fallback when the model declines a request, default on), `ANTHROPIC_TIMEOUT_MS`, `ANTHROPIC_MAX_RETRIES`. The screening agent's limits for one evaluation: `AGENT_MAX_STEPS` (default 10 model turns) and `AGENT_MAX_COST_USD` (default 1). Batch screening: `SCREENING_CONCURRENCY` (default 3) and `SCREENING_MAX_COST_USD` (default 10 per run).
+Settings in `backend/.env`: `ANTHROPIC_MODEL` (default `claude-opus-5-5`), `ANTHROPIC_EFFORT` (`low` to `max`, default `medium`), `ANTHROPIC_FALLBACKS` (server-side fallback when the model declines a request, default on), `ANTHROPIC_TIMEOUT_MS`, `ANTHROPIC_MAX_RETRIES`. The screening agent's limits for one evaluation: `AGENT_MAX_STEPS` (default 10 model turns) and `AGENT_MAX_COST_USD` (default 1). Batch screening: `SCREENING_CONCURRENCY` (default 3) and `SCREENING_MAX_COST_USD` (default 10 per run). Optional daily limit across everything: `LLM_DAILY_BUDGET_USD`. Where answers come from: `LLM_MODE` (`anthropic`, the default; `mock` for the free keyword-rule demo, whose answers are stored as `claude-opus-5-5 (demo)`; `auto` picks `anthropic` when `ANTHROPIC_API_KEY` is set).
 
 Screening runs live in the API process (one API instance is assumed). On shutdown (`docker compose stop`) a run finishes the evaluations in flight and skips the rest; a run cut off by a crash is marked `interrupted` when the API starts again. Either way, start a new run to pick up the applications it didn't evaluate.
 
@@ -63,7 +64,7 @@ Screening runs live in the API process (one API instance is assumed). On shutdow
 | `POST` | `/api/positions/:id/applications` | The CV form: `fullName`, `email`, `totalYearsExperience`, `skills[]` (1 to 50, unique), optional `phone`, `location`, `experience[]` (`title`, `company`, `startDate` as `YYYY-MM`, `endDate` as `YYYY-MM` or `null` for a current job, `description`), `education[]`, `coverLetter`, `links[]` (http/https, up to 5). 404 for an unknown position, 409 if it's closed or this email already applied. |
 | `GET` | `/api/positions/:id/applications` | Candidate summaries for the position (`currentTitle`, skills, years), newest first, `?limit&offset` |
 | `GET` | `/api/applications/:id` | The full application |
-| `POST` | `/api/applications/:id/evaluations` | Screens the application with Claude (needs credentials) and stores the result: `verdict` (`strong_fit`, `possible_fit`, `not_fit`), `score` (0 to 100), `requirements[]` (`status` and `evidence` for each), `concerns[]`, `interviewQuestions[]`, `summary`, plus `model`, `usage`, `costUsd`, `durationMs`, `steps` and `trace`. Optional body `{ "evaluator": "single-call-v1" \| "agent-v1" }`, default `single-call-v1`. 502 if Claude's answer is unusable, it declines, or the agent hits its step or cost limit; 503 if Claude isn't configured or is rate limited. |
+| `POST` | `/api/applications/:id/evaluations` | Screens the application with Claude (needs credentials) and stores the result: `verdict` (`strong_fit`, `possible_fit`, `not_fit`), `score` (0 to 100), `requirements[]` (`status` and `evidence` for each), `concerns[]`, `interviewQuestions[]`, `summary`, plus `model`, `usage`, `costUsd`, `durationMs`, `steps` and `trace`. Optional body `{ "evaluator": "single-call-v1" \| "agent-v1" }`, default `single-call-v1`. 502 if Claude's answer is unusable, it declines, or the agent hits its step or cost limit; 503 if Claude isn't configured, is rate limited, or the daily budget (`LLM_DAILY_BUDGET_USD`) is used up; 429 past `AI_THROTTLE_LIMIT`. |
 | `GET` | `/api/applications/:id/evaluations` | Every evaluation of the application, newest first (without traces) |
 | `POST` | `/api/positions/:id/screen` | Batch screening, answered at once with 202 while it runs in the background (`SCREENING_CONCURRENCY` evaluations at a time). Optional body: `evaluator`, `rescreen` (default `false`: only applications this evaluator hasn't evaluated), `maxCostUsd` (default `SCREENING_MAX_COST_USD`). 409 if a run is already in progress for the position. |
 | `GET` | `/api/screening-runs/:id` | Progress: `status` (`running`, `completed`, `budget_exceeded`, `failed`, `interrupted`), `counts`, `costUsd`, and each application's `status`, `verdict`, `score` or `error` |
@@ -84,9 +85,13 @@ When `ACCESS_KEY` is set, every route except health and meta needs it in the `X-
 npm test                              # backend unit tests (no database needed)
 npm run db:test                       # start the disposable test database (port 5433)
 npm run test:e2e --prefix backend     # boots the real app against it
+npm run lint --prefix backend         # oxlint, type-aware
 npm test --prefix frontend            # frontend: pages rendered in jsdom against a stubbed API
 npm run lint --prefix frontend        # oxlint
+npm run build                         # both builds (the frontend one type-checks too)
 ```
+
+The e2e suite includes `deploy.e2e-spec.ts`, which boots the app as it runs when deployed: access key, rate limits, demo AI, serving the UI and the daily budget.
 
 ## Screening eval
 
@@ -119,7 +124,7 @@ The deployable unit is one Docker image (root `Dockerfile`): the NestJS API, whi
 
 1. Push the repo to GitHub (or GitLab).
 2. In the Render dashboard: **New > Blueprint**, pick the repo. Render reads `render.yaml` and creates the database `hiring-helper-db` and the web service `hiring-helper`.
-3. It asks for `ANTHROPIC_API_KEY`: leave it empty for the free demo (`LLM_MODE=mock`), or paste your key and set `LLM_MODE=anthropic` (see below).
+3. It asks for `ANTHROPIC_API_KEY`: paste your key for real Claude, or leave it empty for the free demo. `LLM_MODE=auto` picks between them, so nothing else needs changing.
 4. Wait for the first deploy (a few minutes), then open the service's URL (`https://hiring-helper-xxxx.onrender.com`).
 5. Copy `ACCESS_KEY` from the service's **Environment** tab (Render generated it) and send it with the URL. The UI asks for it once per browser.
 
@@ -133,8 +138,8 @@ Set in `render.yaml` or the platform's environment. Every variable is validated 
 |---|---|---|
 | `DATABASE_URL` | from the database | Postgres connection string (`render.yaml` wires it) |
 | `ACCESS_KEY` | generated, 12+ characters | The shared key the UI asks for. **Required** with `NODE_ENV=production` (set by the image), so a public URL is never open by accident. |
-| `LLM_MODE` | `mock` | `mock`: keyword rules stand in for Claude, free, no key, and the UI shows a "demo mode" banner. `anthropic`: real Claude. |
-| `ANTHROPIC_API_KEY` | empty, or your key | Needed for `LLM_MODE=anthropic`. A secret: only in the platform's environment, never in the repo. |
+| `LLM_MODE` | `auto` | `auto`: real Claude when `ANTHROPIC_API_KEY` is set, the demo otherwise. `mock`: always the demo (keyword rules stand in for Claude, free, and the UI shows a "demo mode" banner). `anthropic`: always Claude. |
+| `ANTHROPIC_API_KEY` | your key, or empty | A secret: only in the platform's environment, never in the repo |
 | `LLM_DAILY_BUDGET_USD` | `1` | Stops new evaluations once the stored ones of the last 24 hours cost this much (estimated) |
 | `SCREENING_MAX_COST_USD` | `0.5` | Budget of one "Screen all" run |
 | `AGENT_MAX_COST_USD`, `AGENT_MAX_STEPS` | `0.3`, `8` | Limits of one agent evaluation |
@@ -147,9 +152,9 @@ Set in `render.yaml` or the platform's environment. Every variable is validated 
 
 The budgets are the app's own estimates from token counts. The hard limit on spending is the one on the key's account: in the Claude Console, set a spend limit (or keep only a few dollars of credit on it), so a bug or a shared link can never cost more.
 
-### Switching the demo to real Claude
+### Switching between the demo and real Claude
 
-In the service's **Environment** tab: set `ANTHROPIC_API_KEY`, change `LLM_MODE` to `anthropic`, save (Render redeploys). A single-call evaluation costs a few cents and an agent evaluation about $0.10 to $0.30, so the demo budgets above allow a few dozen evaluations a day. "Screen all" evaluates every unscreened candidate of a position in one go: start with the single-call evaluator.
+In the service's **Environment** tab, add or remove `ANTHROPIC_API_KEY` and save (Render redeploys). Demo answers already stored stay marked `(demo)`, so they are never mistaken for Claude's. A single-call evaluation costs a few cents and an agent evaluation about $0.10 to $0.30, so the demo budgets above allow a few dozen evaluations a day. "Screen all" evaluates every unscreened candidate of a position in one go: start with the single-call evaluator.
 
 ### The same image locally
 
@@ -212,4 +217,4 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **D1 Deploy prep**: one image serving the API and the UI, an access key, rate limits, a daily AI budget, a free demo mode (keyword rules instead of Claude), seeding on first start, `render.yaml`
 
 ### Later (optional)
-- Frontend in Docker, a BullMQ queue (with Redis) for screening jobs, PDF CV upload with extraction, authentication, CI that builds the image and runs the tests
+- Real user accounts instead of one shared access key, a BullMQ queue (with Redis) for screening jobs that survive restarts, PDF CV upload with extraction, CI that builds the image and runs the tests

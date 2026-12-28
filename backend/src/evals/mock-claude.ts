@@ -331,7 +331,11 @@ const tokens = (value: unknown) =>
 const THINKING_TOKENS = { single: 1500, agentTurn: 400 };
 
 export function createMockAnthropic(
-  options: { delayMs?: number } = {},
+  options: {
+    delayMs?: number;
+    /** Appended to the model name (the app's demo mode marks its answers). */
+    modelSuffix?: string;
+  } = {},
 ): Anthropic {
   const delayMs = options.delayMs ?? 150;
 
@@ -363,7 +367,7 @@ export function createMockAnthropic(
       id: `msg_mock_${Math.random().toString(36).slice(2, 10)}`,
       type: 'message',
       role: 'assistant',
-      model: params.model,
+      model: params.model + (options.modelSuffix ?? ''),
       content: answer.content,
       stop_reason: answer.stopReason,
       stop_sequence: null,

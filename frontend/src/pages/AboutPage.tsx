@@ -1,7 +1,9 @@
 import { Link } from 'react-router'
+import { useMeta } from '../api/hooks'
 import { Card } from '../components/ui'
 
 export function AboutPage() {
+  const meta = useMeta()
   return (
     <main className="page page-narrow">
       <div>
@@ -11,6 +13,14 @@ export function AboutPage() {
           leaves every decision to a person.
         </p>
       </div>
+
+      {meta.data?.llmMode === 'mock' && (
+        <div className="alert alert-warn">
+          This copy runs in demo mode: instead of Claude, simple keyword rules
+          write the assessments, so everything below works the same way but the
+          judgement is much cruder.
+        </div>
+      )}
 
       <Card title="Try it in three steps">
         <ol className="stack" style={{ gap: '0.6rem' }}>
@@ -82,9 +92,9 @@ export function AboutPage() {
             best, so keyword stuffing doesn't work.
           </li>
           <li>
-            Spending limits for each evaluation and each screening run, and an
-            audit log of everything on the <Link to="/activity">Activity</Link>{' '}
-            page.
+            Spending limits for each evaluation, each screening run and each
+            day, and an audit log of everything on the{' '}
+            <Link to="/activity">Activity</Link> page.
           </li>
         </ul>
       </Card>

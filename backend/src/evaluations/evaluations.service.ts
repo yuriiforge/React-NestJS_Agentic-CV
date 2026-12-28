@@ -14,6 +14,7 @@ import { Repository } from 'typeorm';
 import { ApplicationsService } from '../applications/applications.service.js';
 import { AuditService, DEFAULT_ACTOR } from '../audit/audit.service.js';
 import type { AppConfigService } from '../config/env.schema.js';
+import { resolveLlmMode } from '../llm/llm-mode.js';
 import { PositionsService } from '../positions/positions.service.js';
 import { AgentEvaluator } from './agent/agent.evaluator.js';
 import { Evaluation } from './evaluation.entity.js';
@@ -153,10 +154,7 @@ export class EvaluationsService {
     const { config } = this;
     const budget = config.get('LLM_DAILY_BUDGET_USD', { infer: true });
     // Demo answers cost nothing real.
-    if (
-      budget === undefined ||
-      config.get('LLM_MODE', { infer: true }) === 'mock'
-    ) {
+    if (budget === undefined || resolveLlmMode(config) === 'mock') {
       return;
     }
     const row = await this.evaluations

@@ -196,6 +196,8 @@ It costs more, because it makes several calls, and it takes longer. Whether it i
 | The agent spent its budget without submitting | `budget_exceeded` | 502 | item `failed` | `budget_exceeded` |
 | Claude is not configured (no key) | — | 503 | run stops | `no_credentials` |
 | Rate limited, or authentication failed | — | 503 | run stops | `api_error` |
+| The daily budget (`LLM_DAILY_BUDGET_USD`) is used up | — | 503, Claude not called | run stops | — |
+| Too many AI calls from one address (`AI_THROTTLE_LIMIT` an hour) | — | 429, Claude not called | the run isn't started | — |
 | The API or network failed (after the SDK's retries) | — | 502 | item `failed` | `api_error` |
 | Another model answered (a server-side fallback after a refusal) | stored with that model's name | 201 | stored | `model_mismatch`, not graded |
 | An eval attempt ran longer than `--timeout-s` | — | — | — | `timeout` |
@@ -221,7 +223,8 @@ A failed evaluation is never stored as if it were an evaluation. The API returns
 - **Personal data and bias.** Contact details are never sent, not even from inside the CV text, and the rubric forbids judging personal characteristics. A test runs both evaluators on every seed candidate and fails if any part of a name, email, phone or location appears in a request to the model.
 - **A person decides.** The output is advice with evidence attached. A recruiter records the decision (`POST /api/applications/:id/decisions`), optionally linked to the evaluation it was based on. The response then says whether it followed the AI or overrode it, which makes the overrides easy to review.
 - **Audit log.** `GET /api/audit-events` shows who did what and when: applications submitted, evaluations (with verdict, score and cost) or their failures, screening runs, decisions. Batch work is recorded as `system`. The log holds no contact details, and a decision and its event are saved in one transaction.
-- **Spending.** There is a cost limit for each agent evaluation and a budget for each screening run, and the eval prints the cost of every attempt.
+- **Spending.** There is a cost limit for each agent evaluation, a budget for each screening run, an optional daily budget across all evaluations, and a limit on AI calls per visitor an hour; the eval prints the cost of every attempt. These are the app's estimates from token counts: the hard limit is the spend limit or the credit on the API key's account.
+- **A deployed demo** is behind one shared access key, so the public URL isn't open to anyone who finds it.
 
 ## Cost and settings
 
@@ -234,8 +237,14 @@ Settings live in `backend/.env`; see the README for the full list.
 | `ANTHROPIC_FALLBACKS` | `true` | If the model declines, the API retries the request on a fallback model |
 | `AGENT_MAX_STEPS` / `AGENT_MAX_COST_USD` | 10 / $1 | Limits for one agent evaluation |
 | `SCREENING_CONCURRENCY` / `SCREENING_MAX_COST_USD` | 3 / $10 | Limits for one batch run |
+| `LLM_DAILY_BUDGET_USD` | none | Stops new evaluations once the stored ones of the last 24 hours cost this much |
+| `LLM_MODE` | `anthropic` | `mock`: the demo stand-in below; `auto`: Claude when a key is set, the demo otherwise |
 
-Every call's tokens and estimated cost are stored. The prices are in [`llm.pricing.ts`](../backend/src/llm/llm.pricing.ts).
+Every call's tokens and estimated cost are stored. The prices are in [`llm.pricing.ts`](../backend/src/llm/llm.pricing.ts). The deployed demo uses lower limits; see the README's Deploy section.
+
+### Demo mode in the app
+
+`LLM_MODE=mock` (or `auto` with no key) puts the same keyword rules as `npm run eval -- --mock` behind the running app, so the whole product can be tried for free. The evaluators, tools, agent loop, checks and storage are the real ones; only the answers are made up. Every page shows a "demo mode" banner, and each answer is stored with the model name `claude-opus-5-5 (demo)`, so it can't be mistaken for Claude's later. Its cost is what Claude would have charged for those tokens, roughly.
 
 ## Measuring quality
 

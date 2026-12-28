@@ -191,6 +191,7 @@ export function ApplyPage() {
       <div className="page-header">
         <div>
           <div className="breadcrumb">
+            <Link to="/">Positions</Link> /{' '}
             <Link to={`/positions/${p.id}`}>{p.title}</Link> / Apply
           </div>
           <h1>Apply: {p.title}</h1>

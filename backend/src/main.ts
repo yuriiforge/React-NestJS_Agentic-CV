@@ -7,6 +7,7 @@ import { AppModule } from './app.module.js';
 import { configureApp } from './app.config.js';
 import type { AppConfigService } from './config/env.schema.js';
 import { seedDatabase } from './database/seed/seed.js';
+import { resolveLlmMode } from './llm/llm-mode.js';
 import { ScreeningService } from './screening/screening.service.js';
 
 async function bootstrap() {
@@ -43,7 +44,7 @@ async function bootstrap() {
   await app.listen(config.get('PORT', { infer: true }), '0.0.0.0');
   logger.log(
     `Listening on port ${config.get('PORT', { infer: true })}; ` +
-      `AI: ${config.get('LLM_MODE', { infer: true }) === 'mock' ? 'demo mode (keyword rules, no Claude)' : config.get('ANTHROPIC_MODEL', { infer: true })}; ` +
+      `AI: ${resolveLlmMode(config) === 'mock' ? 'demo mode (keyword rules, no Claude)' : config.get('ANTHROPIC_MODEL', { infer: true })}; ` +
       `access key ${config.get('ACCESS_KEY', { infer: true }) ? 'required' : 'not required'}; ` +
       `UI ${config.get('STATIC_DIR', { infer: true }) ? 'served from ' + config.get('STATIC_DIR', { infer: true }) : 'not served (dev: Vite)'}`,
   );

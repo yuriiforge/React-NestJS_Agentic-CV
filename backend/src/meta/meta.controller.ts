@@ -1,13 +1,14 @@
 import { Controller, Get, Inject } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { AppConfigService, Env } from '../config/env.schema.js';
+import type { AppConfigService } from '../config/env.schema.js';
+import { resolveLlmMode, type ResolvedLlmMode } from '../llm/llm-mode.js';
 import { Public } from '../security/security.decorators.js';
 
 export interface MetaResponse {
   /** The UI asks for the access key before anything else. */
   accessKeyRequired: boolean;
   /** `mock`: the UI says AI answers come from keyword rules, not Claude. */
-  llmMode: Env['LLM_MODE'];
+  llmMode: ResolvedLlmMode;
   model: string;
 }
 
@@ -24,7 +25,7 @@ export class MetaController {
     const { config } = this;
     return {
       accessKeyRequired: Boolean(config.get('ACCESS_KEY', { infer: true })),
-      llmMode: config.get('LLM_MODE', { infer: true }),
+      llmMode: resolveLlmMode(config),
       model: config.get('ANTHROPIC_MODEL', { infer: true }),
     };
   }

@@ -6,7 +6,9 @@ import { createMockAnthropic } from '../evals/mock-claude.js';
 import {
   ANTHROPIC_CLIENT_FACTORY,
   type AnthropicClientFactory,
+  DEMO_MODEL_SUFFIX,
 } from './llm.constants.js';
+import { resolveLlmMode } from './llm-mode.js';
 import { LlmService } from './llm.service.js';
 
 @Global()
@@ -19,8 +21,11 @@ import { LlmService } from './llm.service.js';
         (config: AppConfigService): AnthropicClientFactory =>
         () => {
           // Demo mode: keyword rules answer instead of Claude (free, no key).
-          if (config.get('LLM_MODE', { infer: true }) === 'mock') {
-            return createMockAnthropic({ delayMs: 600 });
+          if (resolveLlmMode(config) === 'mock') {
+            return createMockAnthropic({
+              delayMs: 600,
+              modelSuffix: DEMO_MODEL_SUFFIX,
+            });
           }
           const apiKey = config.get('ANTHROPIC_API_KEY', { infer: true });
           return new Anthropic({

@@ -75,7 +75,9 @@ describe('Demo deployment: access key, rate limits, demo AI, the UI (e2e)', () =
 
     ({ app, restore } = await bootWith({
       ACCESS_KEY,
-      LLM_MODE: 'mock',
+      // auto without a key: the demo stand-in.
+      LLM_MODE: 'auto',
+      ANTHROPIC_API_KEY: '',
       STATIC_DIR: staticDir,
       THROTTLE_LIMIT: '40',
       AI_THROTTLE_LIMIT: '2',
@@ -144,6 +146,9 @@ describe('Demo deployment: access key, rate limits, demo AI, the UI (e2e)', () =
 
     const first = await evaluate().expect(201);
     expect(first.body.verdict).toMatch(/fit/);
+    // Marked as a demo answer, and priced as Claude would have cost.
+    expect(first.body.model).toBe('claude-opus-5-5 (demo)');
+    expect(first.body.costUsd).toBeGreaterThan(0);
     expect(first.body.requirements.length).toBeGreaterThan(0);
     await evaluate().expect(201);
 

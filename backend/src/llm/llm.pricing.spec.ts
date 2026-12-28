@@ -1,3 +1,6 @@
+import type { AppConfigService } from '../config/env.schema.js';
+import { DEMO_MODEL_SUFFIX } from './llm.constants.js';
+import { resolveLlmMode } from './llm-mode.js';
 import { addCost, addUsage, estimateCostUsd, NO_USAGE } from './llm.pricing.js';
 
 const usage = (
@@ -29,6 +32,34 @@ describe('estimateCostUsd', () => {
 
   it('returns null for an unknown model rather than guessing', () => {
     expect(estimateCostUsd('some-future-model', usage(1000, 1000))).toBeNull();
+  });
+
+  it('prices demo answers as the real model would have cost', () => {
+    expect(
+      estimateCostUsd(
+        `claude-opus-5-5${DEMO_MODEL_SUFFIX}`,
+        usage(1_000_000, 0),
+      ),
+    ).toBe(4);
+  });
+});
+
+describe('resolveLlmMode', () => {
+  const config = (env: Record<string, unknown>) =>
+    ({ get: (key: string) => env[key] }) as unknown as AppConfigService;
+
+  it('keeps an explicit mode', () => {
+    expect(
+      resolveLlmMode(config({ LLM_MODE: 'mock', ANTHROPIC_API_KEY: 'k' })),
+    ).toBe('mock');
+    expect(resolveLlmMode(config({ LLM_MODE: 'anthropic' }))).toBe('anthropic');
+  });
+
+  it('auto: Claude with a key, the demo without one', () => {
+    expect(
+      resolveLlmMode(config({ LLM_MODE: 'auto', ANTHROPIC_API_KEY: 'k' })),
+    ).toBe('anthropic');
+    expect(resolveLlmMode(config({ LLM_MODE: 'auto' }))).toBe('mock');
   });
 });
 

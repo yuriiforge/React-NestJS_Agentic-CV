@@ -66,8 +66,10 @@ export const envSchema = z
     /**
      * `anthropic`: real Claude calls. `mock`: keyword rules stand in for Claude
      * (free, no key; the UI says it's a demo), the same ones as `npm run eval -- --mock`.
+     * `auto`: `anthropic` when ANTHROPIC_API_KEY is set, `mock` otherwise (for
+     * deployments; locally a key may come from `ant auth login` instead).
      */
-    LLM_MODE: z.enum(['anthropic', 'mock']).default('anthropic'),
+    LLM_MODE: z.enum(['anthropic', 'mock', 'auto']).default('anthropic'),
     /**
      * Most estimated USD that stored evaluations may cost over the last 24 hours;
      * new evaluations get a 503 once it's reached. Unset: no daily limit.

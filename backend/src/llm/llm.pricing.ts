@@ -1,3 +1,4 @@
+import { DEMO_MODEL_SUFFIX } from './llm.constants.js';
 import type Anthropic from '@anthropic-ai/sdk';
 
 /** USD per million tokens. Anthropic first-party API list prices. */
@@ -83,7 +84,13 @@ export function estimateCostUsd(
   model: string,
   usage: TokenUsage,
 ): number | null {
-  const p = PRICES[model];
+  // Demo answers are priced as what the real model would have cost.
+  const p =
+    PRICES[
+      model.endsWith(DEMO_MODEL_SUFFIX)
+        ? model.slice(0, -DEMO_MODEL_SUFFIX.length)
+        : model
+    ];
   if (!p) return null;
   const usd =
     (usage.inputTokens * p.input +
