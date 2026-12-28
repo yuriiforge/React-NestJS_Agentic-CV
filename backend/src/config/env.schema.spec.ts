@@ -106,12 +106,14 @@ describe('envSchema', () => {
     expect(envSchema.safeParse({}).success).toBe(false);
   });
 
-  it.each(['postgresql://u:p@db:5432/x', 'postgres://localhost/x'])(
-    'accepts DATABASE_URL=%s',
-    (url) => {
-      expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(true);
-    },
-  );
+  it.each([
+    'postgresql://u:p@db:5432/x',
+    'postgres://localhost/x',
+    // Neon's connection string: no port, SSL parameters.
+    'postgresql://neondb_owner:pw@ep-cool-1.eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require',
+  ])('accepts DATABASE_URL=%s', (url) => {
+    expect(envSchema.safeParse({ DATABASE_URL: url }).success).toBe(true);
+  });
 
   it.each(['mysql://u:p@db/x', 'not a url'])(
     'rejects DATABASE_URL=%s',

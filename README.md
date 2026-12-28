@@ -118,17 +118,33 @@ A run writes each attempt as soon as it finishes, so after a crash or Ctrl+C, ru
 
 ## Deploy
 
-The deployable unit is one Docker image (root `Dockerfile`): the NestJS API, which also serves the built React UI from the same URL, plus a Postgres database. Migrations run when the app starts. `render.yaml` describes both for [Render](https://render.com); any platform that runs a Docker image next to Postgres works the same way.
+The deployable unit is one Docker image (root `Dockerfile`): the NestJS API, which also serves the built React UI from the same URL. It needs a Postgres database; migrations run when the app starts. Any platform that runs a Docker image works; `render.yaml` sets it up on [Render](https://render.com).
 
-### On Render
+The free setup, with no credit card on either side:
+
+- **App: Render's free web service.** It sleeps after about 15 idle minutes; the next visit waits about a minute for it to wake up. 750 free hours a month.
+- **Database: [Neon](https://neon.com)'s free Postgres.** 1 GB, no time limit. It also sleeps when idle and wakes in under a second. Render's own free database would be deleted after 30 days, so it isn't used.
+
+Free plans change: check both pricing pages before relying on them.
+
+### 1. The database on Neon
+
+1. Sign up at neon.com and create a project (any name; pick the region closest to your Render region, e.g. Frankfurt for both).
+2. On the project dashboard, **Connect**: copy the connection string. It looks like `postgresql://neondb_owner:...@ep-...eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require`. Keep it secret: it contains the password.
+
+The app creates its tables on first start, so there is nothing else to do in Neon.
+
+### 2. The app on Render
 
 1. Push the repo to GitHub (or GitLab).
-2. In the Render dashboard: **New > Blueprint**, pick the repo. Render reads `render.yaml` and creates the database `hiring-helper-db` and the web service `hiring-helper`.
-3. It asks for `ANTHROPIC_API_KEY`: paste your key for real Claude, or leave it empty for the free demo. `LLM_MODE=auto` picks between them, so nothing else needs changing.
-4. Wait for the first deploy (a few minutes), then open the service's URL (`https://hiring-helper-xxxx.onrender.com`).
+2. In the Render dashboard: **New > Blueprint**, pick the repo. Render reads `render.yaml` and creates the web service `hiring-helper`.
+3. It asks for two secrets:
+   - `DATABASE_URL`: the Neon connection string.
+   - `ANTHROPIC_API_KEY`: your key for real Claude, or empty for the free demo. `LLM_MODE=auto` picks between them, so nothing else needs changing.
+4. Wait for the first deploy (about 5 minutes; Render builds the image itself), then open the service's URL (`https://hiring-helper-xxxx.onrender.com`). The sample positions and candidates are loaded on the first start.
 5. Copy `ACCESS_KEY` from the service's **Environment** tab (Render generated it) and send it with the URL. The UI asks for it once per browser.
 
-On the free plan the service sleeps after about 15 idle minutes (the next visit waits about a minute for it to wake up), and the free database is deleted after a trial period (see Render's pricing page): fine for a demo, not for real data. A screening run in progress when the service restarts is marked `interrupted`; start it again.
+A screening run in progress when the service goes to sleep or restarts is marked `interrupted`; start it again. If a deploy fails, the service's **Logs** tab says why (a bad `DATABASE_URL` stops the app at startup with a clear message).
 
 ### Configuration
 
@@ -136,7 +152,7 @@ Set in `render.yaml` or the platform's environment. Every variable is validated 
 
 | Variable | Value for the demo | What it does |
 |---|---|---|
-| `DATABASE_URL` | from the database | Postgres connection string (`render.yaml` wires it) |
+| `DATABASE_URL` | Neon's connection string | Postgres connection string. Keep `?sslmode=require` in it: Neon only accepts encrypted connections. |
 | `ACCESS_KEY` | generated, 12+ characters | The shared key the UI asks for. **Required** with `NODE_ENV=production` (set by the image), so a public URL is never open by accident. |
 | `LLM_MODE` | `auto` | `auto`: real Claude when `ANTHROPIC_API_KEY` is set, the demo otherwise. `mock`: always the demo (keyword rules stand in for Claude, free, and the UI shows a "demo mode" banner). `anthropic`: always Claude. |
 | `ANTHROPIC_API_KEY` | your key, or empty | A secret: only in the platform's environment, never in the repo |
