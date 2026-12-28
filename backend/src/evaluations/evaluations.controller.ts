@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { uuidSchema } from '../applications/applications.schemas.js';
+import { AiRoute } from '../security/security.decorators.js';
 import { EvaluationsService } from './evaluations.service.js';
 import {
   runEvaluationSchema,
@@ -18,6 +19,7 @@ export class EvaluationsController {
    * Runs a new evaluation with Claude and returns it with its trace.
    * Takes seconds (single call) to a minute or more (agent).
    */
+  @AiRoute()
   @Post('applications/:applicationId/evaluations')
   async evaluate(
     @Param('applicationId', { schema: uuidSchema }) applicationId: string,

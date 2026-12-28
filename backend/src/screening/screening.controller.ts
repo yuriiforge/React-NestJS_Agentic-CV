@@ -9,6 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { uuidSchema } from '../applications/applications.schemas.js';
+import { AiRoute } from '../security/security.decorators.js';
 import { ScreeningService } from './screening.service.js';
 import {
   rankingQuerySchema,
@@ -28,6 +29,7 @@ export class ScreeningController {
    * Starts screening the position's applications in the background.
    * 202: poll GET /screening-runs/:id for progress. 409 if one is already running.
    */
+  @AiRoute()
   @Post('positions/:positionId/screen')
   @HttpCode(HttpStatus.ACCEPTED)
   async start(

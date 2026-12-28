@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-query'
 import { query, request } from './client'
 import type {
+  Meta,
   Application,
   AuditEvent,
   CreateApplicationInput,
@@ -23,6 +24,7 @@ import type {
 
 /** Query keys in one place, so a change refreshes everything it affects. */
 export const keys = {
+  meta: ['meta'] as const,
   positions: ['positions'] as const,
   position: (id: string) => ['positions', id] as const,
   ranking: (positionId: string, evaluator: EvaluatorVersion) =>
@@ -42,6 +44,16 @@ export interface AuditFilter {
   applicationId?: string
   limit?: number
 }
+
+// ---- the server ----------------------------------------------------------------
+
+/** Public: whether an access key is needed and whether the AI is the demo stand-in. */
+export const useMeta = () =>
+  useQuery({
+    queryKey: keys.meta,
+    queryFn: () => request<Meta>('/meta'),
+    staleTime: Infinity,
+  })
 
 // ---- positions --------------------------------------------------------------
 

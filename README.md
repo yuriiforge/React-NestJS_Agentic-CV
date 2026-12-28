@@ -26,7 +26,7 @@ The UI, for a recruiter: **Positions** (list and "New position"); a position's d
 | `npm run db:test` | Starts a throwaway Postgres for e2e tests on port 5433. Its data lives in memory. |
 | `npm run seed` | Loads sample data into the running API's database: 3 positions and 11 candidates (see `backend/src/database/seed/seed-data.ts`). Skips if positions already exist. |
 | `npm run seed:reset` | Deletes all positions and applications, then seeds again. Refuses when `NODE_ENV=production`. |
-| `npm run docker:prod` | Builds the production image (compiled JS only, non-root user, health check) |
+| `npm run docker:prod` | Builds the deployable image from the root `Dockerfile`: the API plus the built UI, compiled JS only, non-root user, health check (see [Deploy](#deploy)) |
 | `npm run dev:backend` | Runs the API on the host without Docker. It needs Postgres (`docker compose up -d db`) and `backend/.env` copied from `.env.example`. |
 
 | Service | Host port | Connection |
@@ -55,7 +55,8 @@ Screening runs live in the API process (one API instance is assumed). On shutdow
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/api/health` | 200 when the API and database are up, 503 otherwise |
+| `GET` | `/api/health` | 200 when the API and database are up, 503 otherwise. Never needs the access key, never rate limited. |
+| `GET` | `/api/meta` | Public: `accessKeyRequired`, `llmMode` (`anthropic` or `mock`) and `model`, for the UI's start |
 | `POST` | `/api/positions` | Body: `title`, `description`, `mustHave[]` (1 to 20), optional `niceToHave[]`, `minYearsExperience`, `location`. Requirements must be unique across both lists. |
 | `GET` | `/api/positions` | `?status=open\|closed&limit=20&offset=0`, newest first. Returns `{ items, total, limit, offset }`. |
 | `GET` | `/api/positions/:id` | 404 for an unknown id, 400 for an id that isn't a uuid |
@@ -74,6 +75,8 @@ Screening runs live in the API process (one API instance is assumed). On shutdow
 | `GET` | `/api/audit-events` | The audit log, newest first, `?positionId`, `?applicationId`, `?action`, `?limit&offset`. It records positions created, applications submitted, evaluations stored or failed, screening runs started and finished, and decisions: who (`recruiter`, `candidate` or `system`), when, and the details (verdict, score, cost, reason), never contact details. |
 
 Validation errors are 400 responses whose `message` lists every problem, each prefixed with the field name: `"title: Too small: ..."`.
+
+When `ACCESS_KEY` is set, every route except health and meta needs it in the `X-Access-Key` header (401 otherwise). Rate limits per client IP: `THROTTLE_LIMIT` requests a minute on every route, and `AI_THROTTLE_LIMIT` Claude calls an hour shared by `POST .../evaluations` and `POST .../screen` (429 with `Retry-After`).
 
 ## Tests
 
@@ -107,6 +110,57 @@ Output goes to `backend/evals/screening/`:
 - `<variant>/traces/`: the full transcript of each attempt (git-ignored).
 
 A run writes each attempt as soon as it finishes, so after a crash or Ctrl+C, running the same command again continues where it stopped: graded attempts are kept and failed ones are retried. An answer from a model other than `ANTHROPIC_MODEL` (a server-side fallback after a refusal) is recorded as `model_mismatch` and not graded. With 11 cases the intervals are wide: treat a small difference between variants as noise unless it holds over several reps.
+
+## Deploy
+
+The deployable unit is one Docker image (root `Dockerfile`): the NestJS API, which also serves the built React UI from the same URL, plus a Postgres database. Migrations run when the app starts. `render.yaml` describes both for [Render](https://render.com); any platform that runs a Docker image next to Postgres works the same way.
+
+### On Render
+
+1. Push the repo to GitHub (or GitLab).
+2. In the Render dashboard: **New > Blueprint**, pick the repo. Render reads `render.yaml` and creates the database `hiring-helper-db` and the web service `hiring-helper`.
+3. It asks for `ANTHROPIC_API_KEY`: leave it empty for the free demo (`LLM_MODE=mock`), or paste your key and set `LLM_MODE=anthropic` (see below).
+4. Wait for the first deploy (a few minutes), then open the service's URL (`https://hiring-helper-xxxx.onrender.com`).
+5. Copy `ACCESS_KEY` from the service's **Environment** tab (Render generated it) and send it with the URL. The UI asks for it once per browser.
+
+On the free plan the service sleeps after about 15 idle minutes (the next visit waits about a minute for it to wake up), and the free database is deleted after a trial period (see Render's pricing page): fine for a demo, not for real data. A screening run in progress when the service restarts is marked `interrupted`; start it again.
+
+### Configuration
+
+Set in `render.yaml` or the platform's environment. Every variable is validated at startup (`backend/src/config/env.schema.ts`), so a wrong value stops the deploy with a clear message instead of a broken app.
+
+| Variable | Value for the demo | What it does |
+|---|---|---|
+| `DATABASE_URL` | from the database | Postgres connection string (`render.yaml` wires it) |
+| `ACCESS_KEY` | generated, 12+ characters | The shared key the UI asks for. **Required** with `NODE_ENV=production` (set by the image), so a public URL is never open by accident. |
+| `LLM_MODE` | `mock` | `mock`: keyword rules stand in for Claude, free, no key, and the UI shows a "demo mode" banner. `anthropic`: real Claude. |
+| `ANTHROPIC_API_KEY` | empty, or your key | Needed for `LLM_MODE=anthropic`. A secret: only in the platform's environment, never in the repo. |
+| `LLM_DAILY_BUDGET_USD` | `1` | Stops new evaluations once the stored ones of the last 24 hours cost this much (estimated) |
+| `SCREENING_MAX_COST_USD` | `0.5` | Budget of one "Screen all" run |
+| `AGENT_MAX_COST_USD`, `AGENT_MAX_STEPS` | `0.3`, `8` | Limits of one agent evaluation |
+| `SCREENING_CONCURRENCY` | `2` | Evaluations at once in a run |
+| `AI_THROTTLE_LIMIT` | `30` | Claude calls an hour per visitor's IP |
+| `THROTTLE_LIMIT` | `300` (default) | Requests a minute per IP |
+| `TRUST_PROXY` | `1` | Proxy hops in front of the app, so limits count each visitor's IP, not the proxy's |
+| `SEED_ON_START` | `true` | Loads the sample positions and candidates on the first start (skipped once there are positions) |
+| `ANTHROPIC_MODEL`, `ANTHROPIC_EFFORT` | defaults | As in local development |
+
+The budgets are the app's own estimates from token counts. The hard limit on spending is the one on the key's account: in the Claude Console, set a spend limit (or keep only a few dollars of credit on it), so a bug or a shared link can never cost more.
+
+### Switching the demo to real Claude
+
+In the service's **Environment** tab: set `ANTHROPIC_API_KEY`, change `LLM_MODE` to `anthropic`, save (Render redeploys). A single-call evaluation costs a few cents and an agent evaluation about $0.10 to $0.30, so the demo budgets above allow a few dozen evaluations a day. "Screen all" evaluates every unscreened candidate of a position in one go: start with the single-call evaluator.
+
+### The same image locally
+
+```bash
+npm run docker:prod
+docker run --rm -p 8080:3000 --network hiring-helper_default \
+  -e DATABASE_URL=postgres://hiring:hiring@db:5432/hiring \
+  -e ACCESS_KEY=local-demo-key-123 -e LLM_MODE=mock hiring-helper:prod
+```
+
+Open http://localhost:8080 (the dev database from `npm run dev` must be running).
 
 ## Database migrations
 
@@ -153,6 +207,9 @@ Each milestone is small enough for one commit and ends with passing tests.
 - [x] **F3 Screening dashboard**: a "Screen all" button, a live status for each application, a ranked table
 - [x] **F4 Evaluation detail**: the verdict, evidence for each requirement, and the agent's trace as a timeline (tools, tokens, cost)
 - [x] **F5 Human decision**: advance and reject buttons, decision history
+
+### Phase 4: Deploy
+- [x] **D1 Deploy prep**: one image serving the API and the UI, an access key, rate limits, a daily AI budget, a free demo mode (keyword rules instead of Claude), seeding on first start, `render.yaml`
 
 ### Later (optional)
 - Frontend in Docker, a BullMQ queue (with Redis) for screening jobs, PDF CV upload with extraction, authentication, CI that builds the image and runs the tests

@@ -14,4 +14,7 @@ export const e2eEnv = {
   DATABASE_URL: TEST_DATABASE_URL,
   DB_RUN_MIGRATIONS: 'true',
   DB_LOGGING: 'false',
+  // Suites send many requests from one address; deploy.e2e-spec.ts tests the limits.
+  THROTTLE_LIMIT: '1000000',
+  AI_THROTTLE_LIMIT: '1000000',
 } as const;

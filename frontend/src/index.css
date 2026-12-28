@@ -848,3 +848,31 @@ tbody tr:hover {
 .gate .card {
   width: min(420px, 100%);
 }
+
+/* ---- Access gate (demo deployment) ---- */
+.gate {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+.gate-card {
+  width: min(26rem, 100%);
+  padding: 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.gate-card h1 {
+  font-size: 1.35rem;
+}
+
+/* ---- Demo-mode banner ---- */
+.demo-banner {
+  background: var(--possible-soft);
+  color: var(--possible);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  padding: 0.45rem 1.5rem;
+  text-align: center;
+}

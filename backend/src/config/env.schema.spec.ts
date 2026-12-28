@@ -9,9 +9,14 @@ describe('envSchema', () => {
     expect(envSchema.parse({ DATABASE_URL })).toEqual({
       NODE_ENV: 'development',
       PORT: 3000,
+      TRUST_PROXY: 0,
+      THROTTLE_LIMIT: 300,
+      AI_THROTTLE_LIMIT: 30,
+      SEED_ON_START: false,
       DATABASE_URL,
       DB_RUN_MIGRATIONS: true,
       DB_LOGGING: false,
+      LLM_MODE: 'anthropic',
       ANTHROPIC_MODEL: 'claude-opus-5-5',
       ANTHROPIC_EFFORT: 'medium',
       ANTHROPIC_FALLBACKS: true,
@@ -34,6 +39,44 @@ describe('envSchema', () => {
       envSchema.parse({ DATABASE_URL, ANTHROPIC_API_KEY: ' sk-ant-x ' })
         .ANTHROPIC_API_KEY,
     ).toBe('sk-ant-x');
+  });
+
+  it('requires an ACCESS_KEY of 12+ characters in production only', () => {
+    const production = { DATABASE_URL, NODE_ENV: 'production' };
+    const missing = envSchema.safeParse(production);
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues[0]?.path).toEqual(['ACCESS_KEY']);
+    expect(envSchema.safeParse({ ...production, ACCESS_KEY: '' }).success).toBe(
+      false,
+    );
+    expect(
+      envSchema.safeParse({ ...production, ACCESS_KEY: 'short' }).success,
+    ).toBe(false);
+    expect(
+      envSchema.parse({ ...production, ACCESS_KEY: ' a-long-demo-key ' })
+        .ACCESS_KEY,
+    ).toBe('a-long-demo-key');
+    expect(envSchema.parse({ DATABASE_URL }).ACCESS_KEY).toBeUndefined();
+  });
+
+  it('treats an empty STATIC_DIR as not set and parses LLM_DAILY_BUDGET_USD', () => {
+    expect(
+      envSchema.parse({ DATABASE_URL, STATIC_DIR: '' }).STATIC_DIR,
+    ).toBeUndefined();
+    expect(
+      envSchema.parse({ DATABASE_URL, LLM_DAILY_BUDGET_USD: '5' })
+        .LLM_DAILY_BUDGET_USD,
+    ).toBe(5);
+    expect(
+      envSchema.parse({ DATABASE_URL, LLM_DAILY_BUDGET_USD: '' })
+        .LLM_DAILY_BUDGET_USD,
+    ).toBeUndefined();
+    expect(
+      envSchema.safeParse({ DATABASE_URL, LLM_DAILY_BUDGET_USD: '0' }).success,
+    ).toBe(false);
+    expect(
+      envSchema.safeParse({ DATABASE_URL, LLM_MODE: 'fake' }).success,
+    ).toBe(false);
   });
 
   it('rejects an unknown ANTHROPIC_EFFORT', () => {

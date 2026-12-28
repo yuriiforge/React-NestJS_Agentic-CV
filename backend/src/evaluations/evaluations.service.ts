@@ -2,15 +2,18 @@ import Anthropic from '@anthropic-ai/sdk';
 import {
   BadGatewayException,
   HttpException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ApplicationsService } from '../applications/applications.service.js';
 import { AuditService, DEFAULT_ACTOR } from '../audit/audit.service.js';
+import type { AppConfigService } from '../config/env.schema.js';
 import { PositionsService } from '../positions/positions.service.js';
 import { AgentEvaluator } from './agent/agent.evaluator.js';
 import { Evaluation } from './evaluation.entity.js';
@@ -41,6 +44,7 @@ export class EvaluationsService {
     singleCall: SingleCallEvaluator,
     agent: AgentEvaluator,
     private readonly audit: AuditService,
+    @Inject(ConfigService) private readonly config: AppConfigService,
   ) {
     this.evaluators = { 'single-call-v1': singleCall, 'agent-v1': agent };
   }
@@ -61,6 +65,7 @@ export class EvaluationsService {
 
     let draft;
     try {
+      await this.checkDailyBudget();
       draft = await this.evaluators[version].evaluate(position, application);
     } catch (error) {
       const httpError = this.toHttpError(error, applicationId);
@@ -139,6 +144,34 @@ export class EvaluationsService {
     return evaluation;
   }
 
+  /**
+   * LLM_DAILY_BUDGET_USD: refuse new evaluations once the stored ones of the
+   * last 24 hours cost that much. Approximate: evaluations already running
+   * finish, and failed runs aren't stored. A 503 also stops a screening run.
+   */
+  private async checkDailyBudget(): Promise<void> {
+    const { config } = this;
+    const budget = config.get('LLM_DAILY_BUDGET_USD', { infer: true });
+    // Demo answers cost nothing real.
+    if (
+      budget === undefined ||
+      config.get('LLM_MODE', { infer: true }) === 'mock'
+    ) {
+      return;
+    }
+    const row = await this.evaluations
+      .createQueryBuilder('e')
+      .select('COALESCE(SUM(e.cost_usd), 0)', 'spent')
+      .where("e.created_at > now() - interval '24 hours'")
+      .getRawOne<{ spent: string }>();
+    const spent = Number(row?.spent ?? 0);
+    if (spent >= budget) {
+      throw new ServiceUnavailableException(
+        `The daily AI budget is used up ($${spent.toFixed(2)} of $${budget.toFixed(2)} in the last 24 hours). Try again tomorrow.`,
+      );
+    }
+  }
+
   /** Claude problems become 502 (a bad answer) or 503 (can't reach or use Claude right now). */
   private toHttpError(error: unknown, applicationId: string): unknown {
     if (error instanceof HttpException) return error;
@@ -159,7 +192,7 @@ export class EvaluationsService {
     }
     if (error instanceof Anthropic.CredentialsError) {
       return new ServiceUnavailableException(
-        'Claude is not configured: set ANTHROPIC_API_KEY in backend/.env (or run `ant auth login` on the host)',
+        "Claude is not configured: set ANTHROPIC_API_KEY (in backend/.env locally, in the service's environment when deployed), or LLM_MODE=mock for a demo without Claude",
       );
     }
     if (

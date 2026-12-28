@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { ApiError } from './api/client'
+import { AccessGate } from './components/AccessGate'
 import { Layout } from './components/Layout'
 import './index.css'
 import { AboutPage } from './pages/AboutPage'
@@ -49,7 +50,9 @@ const router = createBrowserRouter([
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={router} />
+      <AccessGate>
+        <RouterProvider router={router} />
+      </AccessGate>
     </QueryClientProvider>
   </StrictMode>,
 )

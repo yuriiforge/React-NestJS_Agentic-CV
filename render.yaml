@@ -1,0 +1,54 @@
+# Render Blueprint: one web service (the API, which also serves the UI) and a
+# managed Postgres. In the Render dashboard: New > Blueprint > pick this repo.
+# Every setting is explained in README.md ("Deploy").
+
+databases:
+  - name: hiring-helper-db
+    plan: free # expires after a while on Render's free plan: pick a paid plan to keep the data
+    databaseName: hiring
+    user: hiring
+
+services:
+  - type: web
+    name: hiring-helper
+    runtime: docker
+    plan: free # sleeps after ~15 idle minutes; the first visit then takes about a minute
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hiring-helper-db
+          property: connectionString
+      # The key you send your boss. Render generates a random one; read it
+      # (or replace it with your own, 12+ characters) under the service's Environment tab.
+      - key: ACCESS_KEY
+        generateValue: true
+      # `mock`: free demo, keyword rules instead of Claude. `anthropic`: real Claude
+      # (then also set ANTHROPIC_API_KEY).
+      - key: LLM_MODE
+        value: mock
+      # Asked for when the Blueprint is created; leave it empty for the mock demo.
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Spending limits for a small key (estimated USD).
+      - key: LLM_DAILY_BUDGET_USD
+        value: "1"
+      - key: SCREENING_MAX_COST_USD
+        value: "0.5"
+      - key: AGENT_MAX_COST_USD
+        value: "0.3"
+      - key: AGENT_MAX_STEPS
+        value: "8"
+      - key: SCREENING_CONCURRENCY
+        value: "2"
+      - key: AI_THROTTLE_LIMIT
+        value: "30"
+      # Render's proxy sits in front of the app.
+      - key: TRUST_PROXY
+        value: "1"
+      # Sample positions and candidates on first start (skipped once there's data).
+      - key: SEED_ON_START
+        value: "true"

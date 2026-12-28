@@ -220,3 +220,11 @@ export interface AuditEvent {
   details: Record<string, string | number | boolean | null>
   createdAt: string
 }
+
+/** GET /api/meta: what the UI needs before its first request. */
+export interface Meta {
+  accessKeyRequired: boolean
+  /** `mock`: AI answers come from keyword rules (a free demo), not Claude. */
+  llmMode: 'anthropic' | 'mock'
+  model: string
+}

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { AppConfigService } from '../config/env.schema.js';
+import { createMockAnthropic } from '../evals/mock-claude.js';
 import {
   ANTHROPIC_CLIENT_FACTORY,
   type AnthropicClientFactory,
@@ -17,6 +18,10 @@ import { LlmService } from './llm.service.js';
       useFactory:
         (config: AppConfigService): AnthropicClientFactory =>
         () => {
+          // Demo mode: keyword rules answer instead of Claude (free, no key).
+          if (config.get('LLM_MODE', { infer: true }) === 'mock') {
+            return createMockAnthropic({ delayMs: 600 });
+          }
           const apiKey = config.get('ANTHROPIC_API_KEY', { infer: true });
           return new Anthropic({
             // Only pass a key when one is configured, so the SDK can otherwise
